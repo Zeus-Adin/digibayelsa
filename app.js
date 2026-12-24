@@ -1,4 +1,4 @@
-const products = [
+const DEMO_PRODUCTS = [
   { name: "Farm-fresh garden eggs", shop: "Aunty Rose's Produce", price: 1800, category: "Fresh food", market: "Swali Markets", image: "https://images.pexels.com/photos/36932275/pexels-photo-36932275.jpeg?auto=compress&cs=tinysrgb&w=700", alt: "Fresh green and yellow garden eggs" },
   { name: "Handwoven everyday basket", shop: "Weave & Wonder", price: 6500, category: "Home & living", market: "Kpansia Market", image: "https://images.pexels.com/photos/34846770/pexels-photo-34846770.jpeg?auto=compress&cs=tinysrgb&w=700", alt: "Handwoven natural fibre basket" },
   { name: "Bright days Ankara shirt", shop: "Mimi's Stitch House", price: 12500, category: "Fashion", market: "Kpansia Market", image: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=700&q=80", alt: "Colourful contemporary fashion" },
@@ -8,6 +8,7 @@ const products = [
   { name: "Custom-made leather sandals", shop: "Tomi Leatherworks", price: 18000, category: "Fashion", market: "Kpansia Market", image: "https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=700&q=80", alt: "Handmade leather sandals" },
   { name: "Freshly baked coconut buns", shop: "Mama T's Kitchen", price: 1500, category: "Food & drink", market: "Swali Markets", image: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=700&q=80", alt: "Freshly baked golden bread" }
 ];
+const products = [...DEMO_PRODUCTS];
 
 const grid = document.querySelector("#product-grid");
 const searchInput = document.querySelector("#search-input");
@@ -606,9 +607,7 @@ async function loadMarkets() {
 async function loadSavedProducts() {
   try {
     const savedProducts = await requestJson("/api/products");
-    savedProducts.forEach((product) => {
-      if (!products.some((existing) => existing.id === product.id)) products.unshift(product);
-    });
+    products.splice(0, products.length, ...(savedProducts.length ? savedProducts : DEMO_PRODUCTS));
     renderProducts();
   } catch (error) {
     renderProducts();
