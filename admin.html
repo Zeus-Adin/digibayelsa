@@ -3,41 +3,45 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f8f3">
+    <meta name="theme-color" content="#f6f3ed">
     <title>Admin dashboard — DigiBayelsa DGBY</title>
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%232c5a48'/><text x='32' y='42' text-anchor='middle' font-size='32' font-family='Georgia' fill='white'>D</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="admin.css">
   </head>
   <body class="admin-body">
     <header class="topbar admin-topbar">
-      <a class="brand" href="/" aria-label="DigiBayelsa DGBY home"><span class="brand-mark">D</span><span>Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a>
+      <a class="brand" href="/" aria-label="DigiBayelsa DGBY home"><span class="brand-mark">D</span><span class="brand-name">Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a>
       <div class="admin-top-actions">
         <span class="admin-identity"><span class="admin-status-dot"></span> Admin · <strong id="admin-username">admin</strong></span>
-        <button class="text-button" id="admin-logout" type="button">Sign out</button>
+        <button class="ghost-button" id="admin-logout" type="button">Sign out</button>
       </div>
     </header>
 
     <main class="admin-main">
       <section class="admin-intro">
-        <div><p class="section-kicker">DIGIBAYELSA CONTROL CENTRE</p><h1>Market administration</h1><p>Set up neighbourhoods, organise local streets, and manage business access.</p></div>
-        <span class="admin-pill"><span></span> ADMIN DASHBOARD</span>
+        <div>
+          <p class="section-kicker">DigiBayelsa control centre</p>
+          <h1>Market administration</h1>
+          <p>Set up neighbourhoods, organise local streets, and verify shops, hotels, kitchens, and schools.</p>
+        </div>
+        <span class="admin-pill"><span></span> Admin dashboard</span>
       </section>
 
       <section class="stat-grid" aria-label="Marketplace overview">
-        <article class="stat-card"><span>Business profiles</span><strong id="stat-businesses">—</strong><small>Registered shops</small></article>
+        <article class="stat-card"><span>Business profiles</span><strong id="stat-businesses">—</strong><small>Shops, hotels, kitchens, and schools</small></article>
         <article class="stat-card"><span>Active profiles</span><strong id="stat-active">—</strong><small>Open for business</small></article>
         <article class="stat-card"><span>Suspended</span><strong id="stat-suspended">—</strong><small>Currently restricted</small></article>
-        <article class="stat-card"><span>Product photos</span><strong id="stat-products">—</strong><small>Uploads across shops</small></article>
+        <article class="stat-card"><span>Listing photos</span><strong id="stat-products">—</strong><small>Uploads across all profiles</small></article>
       </section>
 
       <section class="admin-columns">
         <div class="admin-column">
           <section class="admin-panel">
-            <div class="panel-heading"><div><p class="section-kicker">MARKET DIRECTORY</p><h2>Local markets</h2></div><span class="panel-count" id="market-count">0</span></div>
+            <div class="panel-heading"><div><p class="section-kicker">Market directory</p><h2>Local markets</h2></div><span class="panel-count" id="market-count">0</span></div>
             <p class="panel-description">Create the markets shops can join. These names are visible in the storefront.</p>
             <form class="inline-create-form" id="market-form">
               <label class="visually-hidden" for="market-name">New market name</label>
@@ -48,7 +52,7 @@
           </section>
 
           <section class="admin-panel">
-            <div class="panel-heading"><div><p class="section-kicker">STREET DIRECTORY</p><h2>Market streets</h2></div><span class="panel-count" id="street-count">0</span></div>
+            <div class="panel-heading"><div><p class="section-kicker">Street directory</p><h2>Market streets</h2></div><span class="panel-count" id="street-count">0</span></div>
             <p class="panel-description">Create streets inside each market. Then pin existing businesses to a market and street below.</p>
             <form class="stack-create-form" id="street-form">
               <label class="field-label" for="street-market">Market</label>
@@ -64,8 +68,8 @@
         </div>
 
         <section class="admin-panel business-panel">
-          <div class="panel-heading"><div><p class="section-kicker">PROFILE CONTROL</p><h2>Businesses & storage plans</h2></div><span class="panel-count" id="profile-count">0</span></div>
-          <p class="panel-description">Review each shop’s photo storage usage, assign a plan, and manage its account and market access.</p>
+          <div class="panel-heading"><div><p class="section-kicker">Profile control</p><h2>Businesses & storage plans</h2></div><span class="panel-count" id="profile-count">0</span></div>
+          <p class="panel-description">Review shops, hotels, fast food kitchens, and schools. Check phone numbers and emails, verify profiles, and suspend any listing with incorrect information.</p>
           <div class="plan-guide">
             <span><b>Basic</b><small>5 MB</small></span><span><b>Professional</b><small>20 MB</small></span><span><b>Business / Premium</b><small>100 MB</small></span>
             <small class="custom-plan-note">Storage is measured by saved photo bytes.</small>
@@ -73,7 +77,7 @@
           <div class="profile-tools">
             <label class="profile-search">
               <span class="visually-hidden">Search businesses</span>
-              <input class="form-input" id="profile-search" type="search" placeholder="Search business, username, market or street">
+              <input class="form-input" id="profile-search" type="search" placeholder="Search business, username, phone, email, or market">
             </label>
             <form class="bulk-plan-form" id="bulk-plan-form">
               <label class="profile-field" for="bulk-plan">Change selected shops to
@@ -104,13 +108,52 @@
           </nav>
         </section>
       </section>
+      <section class="admin-panel advert-panel" aria-labelledby="advert-heading">
+        <div class="panel-heading"><div><p class="section-kicker">Homepage advertising</p><h2 id="advert-heading">Banner adverts</h2></div><span class="panel-count" id="advert-count">0</span></div>
+        <p class="panel-description">Place a paid homepage banner for a business. Customers can book daily or weekly. The banner image and advert text stay at the top of the marketplace until the booked time ends.</p>
+        <form class="advert-form" id="advert-form">
+          <div class="advert-form-grid">
+            <label class="profile-field" for="advert-business">Business name
+              <input class="form-input" id="advert-business" name="business_name" maxlength="80" required>
+            </label>
+            <label class="profile-field" for="advert-caption">Text under the banner
+              <input class="form-input" id="advert-caption" name="caption" maxlength="180" placeholder="e.g. Fresh fish daily at Swali stall 12" required>
+            </label>
+            <label class="profile-field" for="advert-billing">Billing
+              <select class="form-input" id="advert-billing" name="billing_period">
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </label>
+            <label class="profile-field" for="advert-duration"><span id="advert-duration-label">Number of days</span>
+              <input class="form-input" id="advert-duration" name="duration_units" type="number" min="1" max="31" value="1" required>
+            </label>
+            <label class="profile-field" for="advert-amount">Amount paid (₦)
+              <input class="form-input" id="advert-amount" name="amount_paid" type="number" min="0" step="1" placeholder="Optional">
+            </label>
+            <label class="profile-field" for="advert-start">Starts
+              <input class="form-input" id="advert-start" name="starts_at" type="datetime-local">
+            </label>
+          </div>
+          <label class="field-label" for="advert-image">Banner image</label>
+          <label class="upload-box" for="advert-image">
+            <span class="upload-symbol">↑</span>
+            <span id="advert-upload-label"><strong>Choose a banner image</strong><small>PNG, JPG or WebP, up to 8 MB</small></span>
+            <img id="advert-image-preview" alt="" hidden>
+          </label>
+          <input class="visually-hidden" id="advert-image" name="bannerImage" type="file" accept="image/png,image/jpeg,image/webp" required>
+          <button class="primary-button" type="submit">Add banner advert</button>
+        </form>
+        <div class="advert-admin-list" id="advert-admin-list"></div>
+        <p class="empty-admin" id="empty-adverts" hidden>No homepage adverts have been booked yet.</p>
+      </section>
       <section class="admin-control-panel" aria-labelledby="admin-controls-heading">
-        <div class="panel-heading"><div><p class="section-kicker">CONTROL PANEL</p><h2 id="admin-controls-heading">Data export & reset</h2></div></div>
+        <div class="panel-heading"><div><p class="section-kicker">Control panel</p><h2 id="admin-controls-heading">Data export & reset</h2></div></div>
         <p class="panel-description">Download marketplace records for backup, or permanently clear all shops, products, markets, and streets. Admin accounts remain available after a reset.</p>
         <div class="admin-export-actions" aria-label="Export database">
-          <button class="text-button" type="button" data-export="json">Download JSON</button>
-          <button class="text-button" type="button" data-export="csv">Download CSV ZIP</button>
-          <button class="text-button" type="button" data-export="postgresql">Download PostgreSQL SQL</button>
+          <button class="ghost-button" type="button" data-export="json">Download JSON</button>
+          <button class="ghost-button" type="button" data-export="csv">Download CSV ZIP</button>
+          <button class="ghost-button" type="button" data-export="postgresql">Download PostgreSQL SQL</button>
         </div>
         <form class="admin-reset-form" id="reset-form">
           <label class="profile-field" for="reset-confirmation">Type <strong>RESET DIGIBAYELSA</strong> to confirm the permanent reset
@@ -124,7 +167,7 @@
 
     <dialog id="password-dialog" class="listing-dialog password-dialog">
       <form id="password-form">
-        <div class="dialog-heading"><div><p class="section-kicker">SECURE YOUR ADMIN ACCOUNT</p><h2>Change your temporary password</h2></div></div>
+        <div class="dialog-heading"><div><p class="section-kicker">Secure your admin account</p><h2>Change your temporary password</h2></div></div>
         <p class="panel-description">Set a new password before managing DigiBayelsa. Use at least 12 characters.</p>
         <label class="field-label" for="current-password">Temporary password</label>
         <input class="form-input" id="current-password" name="current_password" type="password" autocomplete="current-password" maxlength="256" required>

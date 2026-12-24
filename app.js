@@ -1,11 +1,11 @@
 const products = [
-  { name: "Farm-fresh garden eggs", shop: "Aunty Rose's Produce", price: 1800, category: "Fresh food", market: "Swali Markets", image: "https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=700&q=80", alt: "Fresh purple and white garden eggs" },
-  { name: "Handwoven everyday basket", shop: "Weave & Wonder", price: 6500, category: "Home & living", market: "Kpansia Market", image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=700&q=80", alt: "Natural home furnishings in a warm interior" },
+  { name: "Farm-fresh garden eggs", shop: "Aunty Rose's Produce", price: 1800, category: "Fresh food", market: "Swali Markets", image: "https://images.pexels.com/photos/36932275/pexels-photo-36932275.jpeg?auto=compress&cs=tinysrgb&w=700", alt: "Fresh green and yellow garden eggs" },
+  { name: "Handwoven everyday basket", shop: "Weave & Wonder", price: 6500, category: "Home & living", market: "Kpansia Market", image: "https://images.pexels.com/photos/34846770/pexels-photo-34846770.jpeg?auto=compress&cs=tinysrgb&w=700", alt: "Handwoven natural fibre basket" },
   { name: "Bright days Ankara shirt", shop: "Mimi's Stitch House", price: 12500, category: "Fashion", market: "Kpansia Market", image: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=700&q=80", alt: "Colourful contemporary fashion" },
   { name: "Small-batch ginger drink", shop: "The Garden Pour", price: 2200, category: "Food & drink", market: "Swali Markets", image: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=700&q=80", alt: "Freshly made fruit and ginger drink" },
   { name: "Sun-ripened sweet oranges", shop: "Aunty Rose's Produce", price: 3000, category: "Fresh food", market: "Swali Markets", image: "https://images.unsplash.com/photo-1547514701-42782101795e?auto=format&fit=crop&w=700&q=80", alt: "Fresh ripe oranges" },
-  { name: "Palm-woven table mat", shop: "Weave & Wonder", price: 4200, category: "Home & living", market: "Kpansia Market", image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=700&q=80", alt: "Warm natural home decor" },
-  { name: "Custom-made leather sandals", shop: "Tomi Leatherworks", price: 18000, category: "Fashion", market: "Kpansia Market", image: "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=700&q=80", alt: "Handmade leather sandals" },
+  { name: "Palm-woven table mat", shop: "Weave & Wonder", price: 4200, category: "Home & living", market: "Kpansia Market", image: "https://images.pexels.com/photos/6692135/pexels-photo-6692135.jpeg?auto=compress&cs=tinysrgb&w=700", alt: "Woven natural table mat" },
+  { name: "Custom-made leather sandals", shop: "Tomi Leatherworks", price: 18000, category: "Fashion", market: "Kpansia Market", image: "https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=700&q=80", alt: "Handmade leather sandals" },
   { name: "Freshly baked coconut buns", shop: "Mama T's Kitchen", price: 1500, category: "Food & drink", market: "Swali Markets", image: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=700&q=80", alt: "Freshly baked golden bread" }
 ];
 
@@ -14,6 +14,72 @@ const searchInput = document.querySelector("#search-input");
 const emptyState = document.querySelector("#empty-state");
 const listingDialog = document.querySelector("#listing-dialog");
 const authDialog = document.querySelector("#auth-dialog");
+const directoryDialog = document.querySelector("#directory-dialog");
+const DIRECTORIES = {
+  shop: {
+    label: "Shop",
+    nameLabel: "Shop name",
+    listingKicker: "Your shop",
+    listingHeading: "Add a product",
+    listingName: "Product name",
+    listingPlaceholder: "e.g. Fresh garden tomatoes",
+    photoLabel: "Product photos",
+    locationHeading: "Show your shop's town",
+    submit: "Add product",
+    categories: ["Fresh food", "Home & living", "Fashion", "Food & drink", "Services"],
+    section: "#shops",
+  },
+  hotel: {
+    label: "Hotel",
+    nameLabel: "Hotel name",
+    listingKicker: "Your hotel",
+    listingHeading: "Add a room or offer",
+    listingName: "Room or offer name",
+    listingPlaceholder: "e.g. Garden suite",
+    photoLabel: "Hotel photos",
+    locationHeading: "Show your hotel's town",
+    submit: "Add hotel listing",
+    categories: ["Rooms", "Dining", "Events", "Services"],
+    section: "#hotels",
+    grid: "#hotel-grid",
+    empty: "#hotel-empty",
+    api: "/api/directory/hotel",
+  },
+  fast_food: {
+    label: "Fast food",
+    nameLabel: "Kitchen or company name",
+    listingKicker: "Your kitchen",
+    listingHeading: "Add a meal",
+    listingName: "Meal or menu item",
+    listingPlaceholder: "e.g. Peppered chicken wrap",
+    photoLabel: "Meal photos",
+    locationHeading: "Show your kitchen's town",
+    submit: "Add menu item",
+    categories: ["Meals", "Drinks", "Combos", "Sides"],
+    section: "#fast-food",
+    grid: "#fast-food-grid",
+    empty: "#fast-food-empty",
+    api: "/api/directory/fast_food",
+  },
+  school: {
+    label: "School",
+    nameLabel: "School name",
+    listingKicker: "Your school",
+    listingHeading: "Add pictures or a programme",
+    listingName: "Picture or programme name",
+    listingPlaceholder: "e.g. Science laboratory",
+    photoLabel: "School pictures",
+    locationHeading: "Show your school's town",
+    submit: "Add school listing",
+    categories: ["Programmes", "Facilities", "Activities", "Admissions"],
+    section: "#schools",
+    grid: "#school-grid",
+    empty: "#school-empty",
+    api: "/api/directory/school",
+  },
+};
+let directories = { hotel: [], fast_food: [], school: [] };
+let pendingDirectory = "shop";
 const authButton = document.querySelector("#auth-button");
 const logoutButton = document.querySelector("#logout-button");
 const mobileNavToggle = document.querySelector("#mobile-nav-toggle");
@@ -30,7 +96,9 @@ const MAX_SOURCE_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 1600;
 
 function formatPrice(price) {
-  return `₦${Number(price).toLocaleString("en-NG")}`;
+  const amount = Number(price);
+  if (!amount) return "Fee on request";
+  return `₦${amount.toLocaleString("en-NG")}`;
 }
 
 function formatStorage(bytes) {
@@ -58,7 +126,12 @@ function showToast(message) {
 
 async function requestJson(url, options) {
   const response = await fetch(url, options);
-  const result = await response.json();
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw new Error("The marketplace could not be reached. Please try again.");
+  }
   if (!response.ok) {
     const error = new Error(result.error || `Request failed (${response.status}).`);
     error.code = result.code;
@@ -172,9 +245,10 @@ function renderMarkets() {
   const icons = ["✿", "⌂", "◎", "✦"];
   const cards = markets.map((market, index) => {
     const button = document.createElement("button");
-    button.className = `market-card market-card-${index % 3}`;
+    button.className = `market-card market-card-${index % 3}${activeMarket === market.name ? " selected" : ""}`;
     button.type = "button";
     button.dataset.market = market.name;
+    button.setAttribute("aria-pressed", String(activeMarket === market.name));
     const icon = document.createElement("span");
     icon.className = "market-icon";
     icon.textContent = icons[index % icons.length];
@@ -192,6 +266,7 @@ function renderMarkets() {
     button.addEventListener("click", () => {
       activeMarket = activeMarket === market.name ? "" : market.name;
       searchInput.value = "";
+      renderMarkets();
       renderProducts();
       document.querySelector("#shops").scrollIntoView({ behavior: "smooth" });
       showToast(activeMarket ? `Showing shops in ${activeMarket}` : "Showing all local shops");
@@ -245,7 +320,141 @@ function setAuthMode(mode) {
   document.querySelector("#register-form").hidden = !registering;
   document.querySelector("#show-login").classList.toggle("selected", !registering);
   document.querySelector("#show-register").classList.toggle("selected", registering);
-  document.querySelector("#auth-heading").textContent = registering ? "Create your shop" : "Sign in to your shop";
+  document.querySelector("#auth-heading").textContent = registering ? "Create your profile" : "Sign in to your profile";
+  if (registering) syncRegisterDirectory();
+}
+
+function currentDirectory() {
+  return (currentUser && currentUser.profile && currentUser.profile.directory) || pendingDirectory || "shop";
+}
+
+function syncRegisterDirectory() {
+  const directory = document.querySelector("#register-directory").value || "shop";
+  const config = DIRECTORIES[directory];
+  document.querySelector("#register-name-label").textContent = config.nameLabel;
+  document.querySelector("#register-market-wrap").hidden = directory !== "shop";
+}
+
+function fillListingCategories(directory) {
+  const config = DIRECTORIES[directory] || DIRECTORIES.shop;
+  const select = document.querySelector("#product-category");
+  select.replaceChildren(...config.categories.map((category) => new Option(category, category)));
+  document.querySelector("#listing-kicker").textContent = config.listingKicker;
+  document.querySelector("#listing-heading").textContent = config.listingHeading;
+  document.querySelector("#product-name-label").textContent = config.listingName;
+  document.querySelector("#product-name").placeholder = config.listingPlaceholder;
+  document.querySelector("#product-image-label").textContent = config.photoLabel;
+  document.querySelector("#shop-location-heading").textContent = config.locationHeading;
+  document.querySelector("#shop-market-control").hidden = directory !== "shop";
+  document.querySelector("#product-price").min = directory === "school" ? "0" : "1";
+  listingDialog.querySelector('button[type="submit"]').innerHTML = `${config.submit} <span>→</span>`;
+}
+
+function renderDirectory(directory) {
+  const config = DIRECTORIES[directory];
+  const gridElement = document.querySelector(config.grid);
+  const empty = document.querySelector(config.empty);
+  const query = searchInput.value.trim().toLocaleLowerCase();
+  const listings = directories[directory].filter((item) => {
+    const haystack = `${item.business_name} ${item.town} ${item.phone} ${(item.products || []).map((product) => product.name).join(" ")}`.toLocaleLowerCase();
+    return !query || haystack.includes(query);
+  });
+  empty.hidden = listings.length > 0;
+  gridElement.replaceChildren(...listings.map((item) => {
+    const card = document.createElement("button");
+    card.className = "directory-card";
+    card.type = "button";
+    if (item.cover) {
+      const image = document.createElement("img");
+      image.src = item.cover;
+      image.alt = item.business_name;
+      card.append(image);
+    } else {
+      const fallback = document.createElement("div");
+      fallback.className = "directory-cover-fallback";
+      fallback.textContent = item.business_name.slice(0, 1);
+      card.append(fallback);
+    }
+    const copy = document.createElement("div");
+    copy.className = "directory-card-copy";
+    const title = document.createElement("h3");
+    title.textContent = item.business_name;
+    const meta = document.createElement("p");
+    meta.textContent = [item.town, item.phone].filter(Boolean).join(" · ") || "Bayelsa";
+    const pills = document.createElement("div");
+    pills.className = "directory-meta";
+    const count = document.createElement("span");
+    count.className = "directory-pill";
+    count.textContent = `${item.product_count} listing${item.product_count === 1 ? "" : "s"}`;
+    const status = document.createElement("span");
+    status.className = `directory-pill${item.verified ? "" : " pending"}`;
+    status.textContent = item.verified ? "Verified" : "Awaiting verification";
+    pills.append(count, status);
+    copy.append(title, meta, pills);
+    card.append(copy);
+    card.addEventListener("click", () => openDirectoryListing(item));
+    return card;
+  }));
+}
+
+function openDirectoryListing(item) {
+  document.querySelector("#directory-dialog-kicker").textContent = DIRECTORIES[item.directory].label;
+  document.querySelector("#directory-dialog-title").textContent = item.business_name;
+  document.querySelector("#directory-dialog-meta").textContent = [item.town, item.phone, item.verified ? "Verified" : "Awaiting verification"].filter(Boolean).join(" · ");
+  const gridElement = document.querySelector("#directory-offer-grid");
+  if (!item.products.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "This profile has not added photos or listings yet.";
+    gridElement.replaceChildren(empty);
+  } else {
+    gridElement.replaceChildren(...item.products.map((product) => {
+      const offer = document.createElement("article");
+      offer.className = "directory-offer";
+      const image = document.createElement("img");
+      image.src = product.image;
+      image.alt = product.name;
+      const copy = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = product.name;
+      const detail = document.createElement("p");
+      detail.textContent = `${product.category} · ${formatPrice(product.price)}`;
+      copy.append(title, detail);
+      offer.append(image, copy);
+      return offer;
+    }));
+  }
+  directoryDialog.showModal();
+}
+
+async function loadDirectories() {
+  await Promise.all(["hotel", "fast_food", "school"].map(async (directory) => {
+    try {
+      directories[directory] = await requestJson(DIRECTORIES[directory].api);
+    } catch (error) {
+      directories[directory] = [];
+    }
+    renderDirectory(directory);
+  }));
+}
+
+async function confirmEmailFromUrl() {
+  const token = new URLSearchParams(window.location.search).get("confirm");
+  if (!token) return;
+  try {
+    const result = await requestJson("/api/auth/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    currentUser = result.user || currentUser;
+    updateHeader();
+    showToast("Your email is confirmed. Thank you.");
+    window.history.replaceState({}, "", window.location.pathname);
+    await loadDirectories();
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 function openAuth(mode) {
@@ -291,6 +500,7 @@ function openListing() {
   }
   document.querySelector("#upload-usage").textContent = profileStorageText(profile);
   document.querySelector("#upgrade-prompt").hidden = true;
+  fillListingCategories(profile.directory || "shop");
   document.querySelector("#shop-market").value = profile.market_id == null ? "" : String(profile.market_id);
   document.querySelector("#location-consent").checked = false;
   document.querySelector("#pin-shop-location").disabled = true;
@@ -307,35 +517,127 @@ function renderShopLocation() {
   document.querySelector("#remove-shop-location").hidden = !location;
 }
 
+let adverts = [];
+let advertIndex = 0;
+let advertTimer;
+
+function renderAdverts() {
+  const strip = document.querySelector("#advert-strip");
+  const frame = document.querySelector("#advert-frame");
+  const dots = document.querySelector("#advert-dots");
+  if (!adverts.length) {
+    strip.hidden = true;
+    frame.replaceChildren();
+    dots.replaceChildren();
+    dots.hidden = true;
+    return;
+  }
+  advertIndex = advertIndex % adverts.length;
+  const advert = adverts[advertIndex];
+  const card = document.createElement("article");
+  card.className = "advert-card";
+  const image = document.createElement("img");
+  image.src = advert.image;
+  image.alt = `${advert.business_name} advert`;
+  const copy = document.createElement("div");
+  copy.className = "advert-copy";
+  const text = document.createElement("div");
+  const kicker = document.createElement("span");
+  kicker.className = "advert-kicker";
+  kicker.textContent = "Sponsored";
+  const title = document.createElement("strong");
+  title.textContent = advert.business_name;
+  const caption = document.createElement("p");
+  caption.textContent = advert.caption;
+  text.append(kicker, title, caption);
+  copy.append(text);
+  card.append(image, copy);
+  frame.replaceChildren(card);
+  dots.replaceChildren(...adverts.map((item, index) => {
+    const button = document.createElement("button");
+    button.className = "advert-dot";
+    button.type = "button";
+    button.setAttribute("aria-label", `Show advert ${index + 1} of ${adverts.length}`);
+    button.setAttribute("aria-pressed", String(index === advertIndex));
+    button.addEventListener("click", () => {
+      advertIndex = index;
+      renderAdverts();
+      startAdvertRotation();
+    });
+    return button;
+  }));
+  dots.hidden = adverts.length < 2;
+  strip.hidden = false;
+}
+
+function startAdvertRotation() {
+  window.clearInterval(advertTimer);
+  if (adverts.length < 2) return;
+  advertTimer = window.setInterval(() => {
+    advertIndex = (advertIndex + 1) % adverts.length;
+    renderAdverts();
+  }, 6500);
+}
+
+async function loadAdverts() {
+  try {
+    adverts = await requestJson("/api/adverts");
+  } catch (error) {
+    adverts = [];
+  }
+  advertIndex = 0;
+  renderAdverts();
+  startAdvertRotation();
+}
+
 async function loadMarkets() {
-  markets = await requestJson("/api/markets");
+  try {
+    markets = await requestJson("/api/markets");
+  } catch (error) {
+    markets = [
+      { id: "swali", name: "Swali Markets" },
+      { id: "kpansia", name: "Kpansia Market" },
+      { id: "tombia", name: "Tombia Market" },
+    ];
+  }
   renderMarkets();
 }
 
 async function loadSavedProducts() {
-  const savedProducts = await requestJson("/api/products");
-  savedProducts.forEach((product) => {
-    if (!products.some((existing) => existing.id === product.id)) products.unshift(product);
-  });
-  renderProducts();
+  try {
+    const savedProducts = await requestJson("/api/products");
+    savedProducts.forEach((product) => {
+      if (!products.some((existing) => existing.id === product.id)) products.unshift(product);
+    });
+    renderProducts();
+  } catch (error) {
+    renderProducts();
+  }
 }
 
 async function loadSession() {
-  const response = await requestJson("/api/auth/me");
-  currentUser = response.user;
+  try {
+    const response = await requestJson("/api/auth/me");
+    currentUser = response.user;
+  } catch (error) {
+    currentUser = null;
+  }
   updateHeader();
 }
 
-function openSellFlow() {
+function openSellFlow(directory = "shop") {
   closeMobileNav();
+  pendingDirectory = directory;
   if (currentUser && currentUser.role === "business") return openListing();
   if (currentUser && currentUser.role === "admin") return window.location.assign("/admin.html");
   pendingListing = true;
   openAuth("register");
+  document.querySelector("#register-directory").value = directory;
+  syncRegisterDirectory();
 }
 
-document.querySelectorAll("#sell-button, #mobile-sell-button, #banner-sell-button").forEach((button) => {
-  button.addEventListener("click", openSellFlow);
+document.querySelectorAll("#sell-button, #mobile-sell-button, #banner-sell-button, #hero-sell-button").forEach((button) => {
+  button.addEventListener("click", () => openSellFlow("shop"));
 });
 authButton.addEventListener("click", () => {
   if (currentUser && currentUser.role === "business") return openListing();
@@ -359,10 +661,24 @@ document.querySelectorAll("#shops .category-chip").forEach((button) => {
     renderProducts();
   });
 });
-searchInput.addEventListener("input", renderProducts);
-document.querySelector("#search-button").addEventListener("click", renderProducts);
+function renderSearchResults() {
+  renderProducts();
+  renderDirectory("hotel");
+  renderDirectory("fast_food");
+  renderDirectory("school");
+}
+searchInput.addEventListener("input", renderSearchResults);
+document.querySelector("#search-button").addEventListener("click", renderSearchResults);
+document.querySelector("#register-directory").addEventListener("change", syncRegisterDirectory);
+document.querySelectorAll(".directory-join").forEach((button) => {
+  button.addEventListener("click", () => openSellFlow(button.dataset.directory));
+});
+document.querySelector("#close-directory").addEventListener("click", () => directoryDialog.close());
+directoryDialog.addEventListener("click", (event) => {
+  if (event.target === directoryDialog) directoryDialog.close();
+});
 searchInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") renderProducts();
+  if (event.key === "Enter") renderSearchResults();
 });
 document.querySelector("#location-button").addEventListener("click", () => showToast("Location selection will be available soon."));
 document.querySelector("#location-consent").addEventListener("change", (event) => {
@@ -465,11 +781,15 @@ document.querySelector("#register-form").addEventListener("submit", async (event
     updateHeader();
     authDialog.close();
     form.reset();
+    const directory = currentUser.profile && currentUser.profile.directory;
+    showToast(result.message || "Your profile is ready. Check your email to confirm registration.");
     if (pendingListing) {
       pendingListing = false;
       openListing();
-    } else {
-      showToast("Your shop is ready with 5 MB of photo storage.");
+    }
+    if (directory && directory !== "shop") {
+      loadDirectories();
+      document.querySelector(DIRECTORIES[directory].section).scrollIntoView({ behavior: "smooth" });
     }
   } catch (error) {
     showToast(error.message);
@@ -651,15 +971,22 @@ document.querySelector("#listing-form").addEventListener("submit", async (event)
       method: "POST",
       body: formData,
     });
-    products.unshift(result);
     currentUser.profile.storage_used_bytes = result.storage_used_bytes;
     document.querySelector("#upload-usage").textContent = profileStorageText(currentUser.profile);
-    renderProducts();
     listingDialog.close();
     form.reset();
     resetImagePreview();
-    showToast("Product and photos saved to your shop.");
-    document.querySelector("#shops").scrollIntoView({ behavior: "smooth" });
+    const directory = currentDirectory();
+    if (directory === "shop") {
+      products.unshift(result);
+      renderProducts();
+      showToast("Product and photos saved to your shop.");
+      document.querySelector("#shops").scrollIntoView({ behavior: "smooth" });
+    } else {
+      await loadDirectories();
+      showToast("Listing and photos saved to your profile.");
+      document.querySelector(DIRECTORIES[directory].section).scrollIntoView({ behavior: "smooth" });
+    }
   } catch (error) {
     if (error.code === "storage_limit_reached") {
       const prompt = document.querySelector("#upgrade-prompt");
@@ -679,4 +1006,6 @@ document.querySelectorAll("#shops .category-chip").forEach((chip) => {
   if (chip.dataset.category === "All") chip.querySelector("span").textContent = "8";
 });
 renderProducts();
-Promise.all([loadMarkets(), loadSavedProducts(), loadSession()]).catch((error) => showToast(error.message));
+Promise.all([loadAdverts(), loadMarkets(), loadSavedProducts(), loadSession(), loadDirectories()])
+  .then(() => confirmEmailFromUrl())
+  .catch((error) => showToast(error.message));

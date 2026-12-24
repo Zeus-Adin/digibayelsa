@@ -2,3 +2,7 @@ __pycache__/
 digibioth.sqlite3
 digibioth.sqlite3-*
 demo-shop-credentials.csv
+.env
+.env.*
+.vercel
+.env*

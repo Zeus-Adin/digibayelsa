@@ -2,6 +2,7 @@ let adminUser = null;
 let adminMarkets = [];
 let adminStreets = [];
 let adminProfiles = [];
+let adminAdverts = [];
 let matchingProfiles = [];
 let profilePage = 0;
 const selectedProfileIds = new Set();
@@ -10,7 +11,12 @@ let bulkPlanPending = false;
 
 async function api(url, options) {
   const response = await fetch(url, options);
-  const result = await response.json();
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw new Error("The marketplace could not be reached. Please try again.");
+  }
   if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
   return result;
 }
@@ -104,6 +110,9 @@ function renderProfiles() {
     profile.username,
     profile.market_name,
     profile.street_name,
+    profile.directory,
+    profile.email,
+    profile.phone,
   ].filter(Boolean).join(" ").toLocaleLowerCase().includes(query));
   profilePage = Math.min(profilePage, Math.max(0, matchingProfiles.length - 1));
   const pageProfile = matchingProfiles[profilePage];
@@ -144,8 +153,10 @@ function profileCard(profile) {
   const title = document.createElement("h3");
   title.textContent = profile.business_name;
   const username = document.createElement("p");
-  username.textContent = `@${profile.username}`;
-  identity.append(title, username);
+  username.textContent = `@${profile.username} · ${{ shop: "Shop", hotel: "Hotel", fast_food: "Fast food", school: "School" }[profile.directory] || "Shop"}`;
+  const contact = document.createElement("p");
+  contact.textContent = [profile.phone, profile.email, profile.verified ? "Verified" : "Awaiting verification"].filter(Boolean).join(" · ");
+  identity.append(title, username, contact);
   profileIdentity.append(selectLabel, identity);
   const count = document.createElement("span");
   count.className = "profile-uploads";
@@ -215,6 +226,9 @@ function profileCard(profile) {
   }
   marketSelect.addEventListener("change", updateStreets);
   updateStreets();
+  const isShop = (profile.directory || "shop") === "shop";
+  marketField.hidden = !isShop;
+  streetField.hidden = !isShop;
 
   settings.append(marketField, streetField, planField);
   const toggles = document.createElement("div");
@@ -223,6 +237,7 @@ function profileCard(profile) {
     ["profile_active", "Profile active", Boolean(profile.profile_active)],
     ["account_active", "Account active", Boolean(profile.account_active)],
     ["suspended", "Suspended", Boolean(profile.suspended)],
+    ["verified", "Verified", Boolean(profile.verified)],
   ];
   toggleFields.forEach(([field, label, checked]) => {
     const toggle = document.createElement("label");
@@ -251,12 +266,13 @@ function profileCard(profile) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          market_id: marketSelect.value || null,
-          street_id: streetSelect.value || null,
+          market_id: isShop ? (marketSelect.value || null) : null,
+          street_id: isShop ? (streetSelect.value || null) : null,
           plan: planSelect.value,
           profile_active: card.querySelector(".profile_active").checked,
           account_active: card.querySelector(".account_active").checked,
           suspended: card.querySelector(".suspended").checked,
+          verified: card.querySelector(".verified").checked,
         }),
       });
       toast(`Saved ${profile.business_name}'s profile settings.`);
@@ -272,16 +288,92 @@ function profileCard(profile) {
   return card;
 }
 
+function formatAdvertTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function renderAdverts() {
+  document.querySelector("#advert-count").textContent = String(adminAdverts.length);
+  const list = document.querySelector("#advert-admin-list");
+  document.querySelector("#empty-adverts").hidden = adminAdverts.length > 0;
+  list.replaceChildren(...adminAdverts.map((advert) => {
+    const card = document.createElement("article");
+    card.className = "advert-admin-card";
+    const image = document.createElement("img");
+    image.src = advert.image;
+    image.alt = `${advert.business_name} banner`;
+    const copy = document.createElement("div");
+    copy.className = "advert-admin-copy";
+    const title = document.createElement("h3");
+    title.textContent = advert.business_name;
+    const caption = document.createElement("p");
+    caption.textContent = advert.caption;
+    const status = document.createElement("span");
+    status.className = `advert-status ${advert.status}`;
+    status.textContent = advert.status;
+    const meta = document.createElement("div");
+    meta.className = "advert-admin-meta";
+    const period = advert.billing_period === "weekly" ? "week" : "day";
+    const paid = advert.amount_paid == null ? "Amount not recorded" : `₦${Number(advert.amount_paid).toLocaleString("en-NG")} paid`;
+    meta.textContent = `${advert.duration_units} ${period}${advert.duration_units === 1 ? "" : "s"} · ${paid} · ${formatAdvertTime(advert.starts_at)} to ${formatAdvertTime(advert.ends_at)}`;
+    const actions = document.createElement("div");
+    actions.className = "advert-admin-actions";
+    const toggle = document.createElement("button");
+    toggle.className = "ghost-button";
+    toggle.type = "button";
+    toggle.textContent = advert.is_active ? "Pause advert" : "Resume advert";
+    toggle.addEventListener("click", async () => {
+      toggle.disabled = true;
+      try {
+        await api(`/api/admin/adverts/${advert.id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ is_active: !advert.is_active }),
+        });
+        toast(advert.is_active ? "Advert paused." : "Advert resumed.");
+        await loadDashboard();
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        toggle.disabled = false;
+      }
+    });
+    const remove = document.createElement("button");
+    remove.className = "text-button";
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      try {
+        await api(`/api/admin/adverts/${advert.id}`, { method: "DELETE" });
+        toast("Advert deleted.");
+        await loadDashboard();
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        remove.disabled = false;
+      }
+    });
+    actions.append(toggle, remove);
+    copy.append(title, caption, status, meta, actions);
+    card.append(image, copy);
+    return card;
+  }));
+}
+
 async function loadDashboard() {
-  const [summary, markets, streets, profiles] = await Promise.all([
+  const [summary, markets, streets, profiles, adverts] = await Promise.all([
     api("/api/admin/summary"),
     api("/api/admin/markets"),
     api("/api/admin/streets"),
     api("/api/admin/profiles"),
+    api("/api/admin/adverts"),
   ]);
   adminMarkets = markets;
   adminStreets = streets;
   adminProfiles = profiles;
+  adminAdverts = adverts;
   const existingProfileIds = new Set(profiles.map((profile) => profile.id));
   for (const profileId of selectedProfileIds) {
     if (!existingProfileIds.has(profileId)) selectedProfileIds.delete(profileId);
@@ -294,6 +386,7 @@ async function loadDashboard() {
   renderMarkets();
   renderStreets();
   renderProfiles();
+  renderAdverts();
 }
 
 document.querySelector("#profile-search").addEventListener("input", () => {
@@ -365,6 +458,60 @@ document.querySelector("#bulk-plan-form").addEventListener("submit", async (even
   } finally {
     bulkPlanPending = false;
     updateProfileControls();
+  }
+});
+
+const advertBilling = document.querySelector("#advert-billing");
+const advertDuration = document.querySelector("#advert-duration");
+const advertDurationLabel = document.querySelector("#advert-duration-label");
+const advertImage = document.querySelector("#advert-image");
+const advertPreview = document.querySelector("#advert-image-preview");
+const advertUploadLabel = document.querySelector("#advert-upload-label");
+
+function syncAdvertDuration() {
+  const weekly = advertBilling.value === "weekly";
+  advertDurationLabel.textContent = weekly ? "Number of weeks" : "Number of days";
+  advertDuration.max = weekly ? "12" : "31";
+  if (Number(advertDuration.value) > Number(advertDuration.max)) {
+    advertDuration.value = advertDuration.max;
+  }
+}
+
+advertBilling.addEventListener("change", syncAdvertDuration);
+advertImage.addEventListener("change", () => {
+  const file = advertImage.files && advertImage.files[0];
+  if (!file) {
+    advertPreview.hidden = true;
+    advertPreview.removeAttribute("src");
+    advertUploadLabel.innerHTML = "<strong>Choose a banner image</strong><small>PNG, JPG or WebP, up to 8 MB</small>";
+    return;
+  }
+  advertPreview.src = URL.createObjectURL(file);
+  advertPreview.hidden = false;
+  advertUploadLabel.innerHTML = `<strong>${file.name}</strong><small>Ready to publish</small>`;
+});
+
+document.querySelector("#advert-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const formData = new FormData(form);
+    if (!formData.get("starts_at")) formData.delete("starts_at");
+    if (!formData.get("amount_paid")) formData.delete("amount_paid");
+    await api("/api/admin/adverts", { method: "POST", body: formData });
+    form.reset();
+    advertPreview.hidden = true;
+    advertPreview.removeAttribute("src");
+    advertUploadLabel.innerHTML = "<strong>Choose a banner image</strong><small>PNG, JPG or WebP, up to 8 MB</small>";
+    syncAdvertDuration();
+    toast("Homepage banner advert saved.");
+    await loadDashboard();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    submit.disabled = false;
   }
 });
 

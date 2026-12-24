@@ -8,8 +8,10 @@ import math
 import os
 import re
 import secrets
+import smtplib
 import zipfile
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
@@ -19,7 +21,7 @@ from flask import Flask, Response, jsonify, request, send_file, send_from_direct
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
-from mongo_store import MongoStore
+from mongo_store import MongoStore, classify_database_error, mongodb_uri_configured
 
 
 ROOT = Path(__file__).resolve().parent
@@ -30,18 +32,31 @@ MAX_REQUEST_SIZE = MAX_IMAGE_SIZE * MAX_PRODUCT_IMAGES + 64 * 1024
 SESSION_HOURS = 12
 PASSWORD_ITERATIONS = 310_000
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-ALLOWED_CATEGORIES = {
-    "Fresh food",
-    "Home & living",
-    "Fashion",
-    "Food & drink",
-    "Services",
+DIRECTORY_TYPES = ("shop", "hotel", "fast_food", "school")
+DIRECTORY_LABELS = {
+    "shop": "Shop",
+    "hotel": "Hotel",
+    "fast_food": "Fast food",
+    "school": "School",
 }
+DIRECTORY_CATEGORIES = {
+    "shop": {"Fresh food", "Home & living", "Fashion", "Food & drink", "Services"},
+    "hotel": {"Rooms", "Dining", "Events", "Services"},
+    "fast_food": {"Meals", "Drinks", "Combos", "Sides"},
+    "school": {"Programmes", "Facilities", "Activities", "Admissions"},
+}
+ALLOWED_CATEGORIES = set().union(*DIRECTORY_CATEGORIES.values())
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PHONE_PATTERN = re.compile(r"^(?:\+?234|0)[789][01]\d{8}$")
+CONFIRMATION_HOURS = 48
 PLAN_STORAGE_LIMITS = {
     "Basic": 5 * MEGABYTE,
     "Pro": 20 * MEGABYTE,
     "Business": 100 * MEGABYTE,
 }
+ADVERT_BILLING_PERIODS = {"daily", "weekly"}
+MAX_ADVERT_DAILY_UNITS = 31
+MAX_ADVERT_WEEKLY_UNITS = 12
 DEFAULT_MARKETS = ("Swali Markets", "Kpansia Market", "Tombia Market")
 STATIC_FILES = {
     "admin.css",
@@ -52,6 +67,7 @@ STATIC_FILES = {
     "styles.css",
 }
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{3,32}$")
+MAIL_SENDER = None
 app = Flask("digibayelsa")
 app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_SIZE
 _store = None
@@ -82,10 +98,10 @@ def configure_store(store, initialize=True):
 
 def initialize_database():
     global _store, _initialized
+    if _initialized and _store is not None:
+        return None
     if _store is None:
         _store = MongoStore()
-    if _initialized:
-        return None
     _store.initialize()
     if _store.db.meta.find_one({"_id": "initialized"}):
         _initialized = True
@@ -214,6 +230,11 @@ def _user_view(store, user_id):
             "active": bool(profile_doc.get("is_active", True)),
             "suspended": bool(profile_doc.get("suspended", False)),
             "location": profile_doc.get("location"),
+            "directory": profile_doc.get("directory", "shop"),
+            "phone": profile_doc.get("phone") or user.get("phone"),
+            "email": profile_doc.get("email") or user.get("email"),
+            "email_verified": bool(user.get("email_verified", False)),
+            "verified": bool(profile_doc.get("verified", False) or user.get("email_verified", False)),
         }
     return {
         "id": user["_id"],
@@ -221,6 +242,9 @@ def _user_view(store, user_id):
         "role": user["role"],
         "must_change_password": bool(user.get("must_change_password", False)),
         "active": bool(user.get("is_active", True)),
+        "email": user.get("email"),
+        "phone": user.get("phone"),
+        "email_verified": bool(user.get("email_verified", False)),
         "profile": profile,
     }
 
@@ -298,22 +322,127 @@ def _issue_session(user_id):
     return token, _user_view(store, user_id)
 
 
-def _insert_user(store, username, password, role, must_change_password=False):
+def _normalize_phone(value):
+    if not isinstance(value, str):
+        return None
+    digits = re.sub(r"[^\d+]", "", value.strip())
+    if digits.startswith("234") and not digits.startswith("+"):
+        digits = f"+{digits}"
+    if PHONE_PATTERN.fullmatch(digits):
+        if digits.startswith("0"):
+            return f"+234{digits[1:]}"
+        if digits.startswith("234"):
+            return f"+{digits}"
+        return digits
+    return None
+
+
+def _normalize_email(value):
+    if not isinstance(value, str):
+        return None
+    email = value.strip().casefold()
+    if not EMAIL_PATTERN.fullmatch(email) or len(email) > 120:
+        return None
+    return email
+
+
+def _directory_type(value):
+    if value in (None, ""):
+        return "shop"
+    if isinstance(value, str) and value in DIRECTORY_TYPES:
+        return value
+    raise ValueError("Choose shop, hotel, fast food, or school.")
+
+
+def _public_base_url():
+    configured = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if configured:
+        return configured
+    return request.host_url.rstrip("/")
+
+
+def _issue_email_confirmation(store, user_id):
+    token = secrets.token_urlsafe(32)
+    store.db.users.update_one(
+        {"_id": user_id},
+        {"$set": {
+            "email_confirm_hash": hashlib.sha256(token.encode("utf-8")).hexdigest(),
+            "email_confirm_expires": datetime.now(timezone.utc) + timedelta(hours=CONFIRMATION_HOURS),
+        }},
+    )
+    return token
+
+
+def _send_confirmation_email(email, business_name, confirm_url):
+    subject = "Confirm your DigiBayelsa profile"
+    body = (
+        f"Hello {business_name},\n\n"
+        "Confirm this email address to finish setting up your DigiBayelsa profile.\n"
+        f"{confirm_url}\n\n"
+        "If the phone number or email is incorrect, the profile can be suspended "
+        "after an administrator review.\n"
+    )
+    if MAIL_SENDER is not None:
+        MAIL_SENDER(email, subject, body)
+        return True
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    from_email = os.environ.get("MAIL_FROM", "DigiBayelsa <noreply@digibayelsa.local>").strip()
+    if api_key:
+        payload = json.dumps({
+            "from": from_email,
+            "to": [email],
+            "subject": subject,
+            "text": body,
+        }).encode("utf-8")
+        http_request = Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        with urlopen(http_request, timeout=10) as response:
+            response.read()
+        return True
+    host = os.environ.get("SMTP_HOST", "").strip()
+    if host:
+        message = EmailMessage()
+        message["Subject"] = subject
+        message["From"] = from_email
+        message["To"] = email
+        message.set_content(body)
+        port = int(os.environ.get("SMTP_PORT", "587"))
+        username = os.environ.get("SMTP_USERNAME", "")
+        password = os.environ.get("SMTP_PASSWORD", "")
+        with smtplib.SMTP(host, port, timeout=10) as smtp:
+            smtp.starttls()
+            if username:
+                smtp.login(username, password)
+            smtp.send_message(message)
+        return True
+    app.logger.info("Confirmation email queued for %s: %s", email, confirm_url)
+    return False
+
+
+def _insert_user(store, username, password, role, must_change_password=False, extra=None):
     salt, password_hash = hash_password(password)
     user_id = store.next_id("users")
-    store.db.users.insert_one(
-        {
-            "_id": user_id,
-            "username": username,
-            "username_key": username.casefold(),
-            "password_salt": salt,
-            "password_hash": password_hash,
-            "role": role,
-            "must_change_password": bool(must_change_password),
-            "is_active": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        }
-    )
+    document = {
+        "_id": user_id,
+        "username": username,
+        "username_key": username.casefold(),
+        "password_salt": salt,
+        "password_hash": password_hash,
+        "role": role,
+        "must_change_password": bool(must_change_password),
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if extra:
+        document.update(extra)
+    store.db.users.insert_one(document)
     return user_id
 
 
@@ -375,22 +504,61 @@ def _product_view(store, product):
         "town": location.get("town", "") if location else "",
         "image": image_urls[0] if image_urls else f"/api/products/{product['_id']}/image",
         "images": image_urls,
+        "directory": profile.get("directory", "shop") if profile else "shop",
+        "profile_id": profile["_id"] if profile else None,
+        "phone": (profile.get("phone") if profile else None) or "",
+        "verified": bool(profile.get("verified", False)) if profile else False,
     }
 
 
-def _parse_image_uploads():
+def _profile_directory(profile):
+    return profile.get("directory", "shop") if profile else "shop"
+
+
+def _directory_profile_view(store, profile):
+    user = store.db.users.find_one({"_id": profile["user_id"]})
+    if (
+        not profile.get("is_active", True)
+        or profile.get("suspended", False)
+        or user is None
+        or not user.get("is_active", True)
+    ):
+        return None
+    products = []
+    for product in store.db.products.find({"profile_id": profile["_id"]}).sort("_id", -1):
+        item = _product_view(store, product)
+        if item is not None:
+            products.append(item)
+    location = profile.get("location") or {}
+    cover = products[0]["image"] if products else None
+    return {
+        "id": profile["_id"],
+        "business_name": profile["business_name"],
+        "directory": _profile_directory(profile),
+        "phone": profile.get("phone") or user.get("phone") or "",
+        "town": location.get("town", ""),
+        "verified": bool(profile.get("verified", False) or user.get("email_verified", False)),
+        "product_count": len(products),
+        "cover": cover,
+        "products": products,
+    }
+
+
+def _parse_image_uploads(allowed_categories=None, allow_zero_price=False):
     fields = request.form
     name = fields.get("productName", "").strip()
     category = fields.get("productCategory", "")
+    allowed_categories = allowed_categories or ALLOWED_CATEGORIES
     try:
         price = int(fields.get("productPrice", ""))
     except ValueError:
         return None, (jsonify({"error": "Enter a valid whole-number price."}), 400)
+    min_price = 0 if allow_zero_price else 1
     if (
         not name
         or len(name) > 120
-        or category not in ALLOWED_CATEGORIES
-        or not 1 <= price <= 1_000_000_000_000
+        or category not in allowed_categories
+        or not min_price <= price <= 1_000_000_000_000
     ):
         return None, (
             jsonify({"error": "Enter a product name, supported category, and positive whole-number price."}),
@@ -407,17 +575,87 @@ def _parse_image_uploads():
             return None, (jsonify({"error": "Choose PNG, JPEG, or WebP product photos."}), 415)
         if not image_bytes or len(image_bytes) > MAX_IMAGE_SIZE:
             return None, (jsonify({"error": "Product photos must be 8 MB or smaller each."}), 413)
-        valid_signature = (
-            image_mime == "image/png" and image_bytes.startswith(b"\x89PNG\r\n\x1a\n")
-            or image_mime == "image/jpeg" and image_bytes.startswith(b"\xff\xd8\xff")
-            or image_mime == "image/webp"
-            and image_bytes.startswith(b"RIFF")
-            and image_bytes[8:12] == b"WEBP"
-        )
+        valid_signature = _valid_image_signature(image_bytes, image_mime)
         if not valid_signature:
             return None, (jsonify({"error": "A selected file does not match its image format."}), 415)
         parsed_images.append((image_bytes, image_mime))
     return (name, category, price, parsed_images), None
+
+
+def _valid_image_signature(image_bytes, image_mime):
+    return (
+        image_mime == "image/png" and image_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+        or image_mime == "image/jpeg" and image_bytes.startswith(b"\xff\xd8\xff")
+        or image_mime == "image/webp"
+        and image_bytes.startswith(b"RIFF")
+        and image_bytes[8:12] == b"WEBP"
+    )
+
+
+def _parse_advert_image():
+    uploaded = request.files.get("bannerImage")
+    if uploaded is None:
+        return None, (jsonify({"error": "Choose a banner image for this advert."}), 400)
+    image_bytes = uploaded.read(MAX_IMAGE_SIZE + 1)
+    image_mime = uploaded.mimetype
+    if image_mime not in ALLOWED_IMAGE_TYPES:
+        return None, (jsonify({"error": "Choose a PNG, JPEG, or WebP banner image."}), 415)
+    if not image_bytes or len(image_bytes) > MAX_IMAGE_SIZE:
+        return None, (jsonify({"error": "Banner images must be 8 MB or smaller."}), 413)
+    if not _valid_image_signature(image_bytes, image_mime):
+        return None, (jsonify({"error": "The banner file does not match its image format."}), 415)
+    return (image_bytes, image_mime), None
+
+
+def _parse_advert_datetime(value, fallback):
+    if value in (None, ""):
+        return fallback, None
+    if not isinstance(value, str):
+        return None, "Enter a valid advert start time."
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None, "Enter a valid advert start time."
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc), None
+
+
+def _advert_status(advert, now=None):
+    now = now or datetime.now(timezone.utc)
+    starts_at = datetime.fromisoformat(advert["starts_at"])
+    ends_at = datetime.fromisoformat(advert["ends_at"])
+    if not advert.get("is_active", True):
+        return "paused"
+    if now < starts_at:
+        return "scheduled"
+    if now >= ends_at:
+        return "expired"
+    return "live"
+
+
+def _advert_view(advert, admin=False):
+    view = {
+        "id": advert["_id"],
+        "business_name": advert["business_name"],
+        "caption": advert["caption"],
+        "image": f"/api/adverts/{advert['_id']}/image",
+        "starts_at": advert["starts_at"],
+        "ends_at": advert["ends_at"],
+    }
+    if admin:
+        view.update({
+            "billing_period": advert["billing_period"],
+            "duration_units": advert["duration_units"],
+            "amount_paid": advert.get("amount_paid"),
+            "is_active": bool(advert.get("is_active", True)),
+            "status": _advert_status(advert),
+            "created_at": advert.get("created_at"),
+        })
+    return view
 
 
 @app.before_request
@@ -433,6 +671,36 @@ def enforce_same_origin_posts():
 @app.errorhandler(413)
 def request_too_large(_error):
     return jsonify({"error": "The request is too large."}), 413
+
+
+def _database_unavailable_response(error):
+    app.logger.exception("MongoDB is unavailable")
+    reason = classify_database_error(error)
+    if not mongodb_uri_configured() and _store is None:
+        reason = "missing_uri"
+    return jsonify({
+        "error": "The marketplace database is unavailable. Please try again shortly.",
+        "code": "database_unavailable",
+        "reason": reason,
+    }), 503
+
+
+@app.before_request
+def ensure_database_for_api():
+    if not request.path.startswith("/api/") or request.path == "/api/health":
+        return None
+    if request.path == "/api/auth/me" and not request.cookies.get("digibioth_session"):
+        return None
+    try:
+        get_store()
+    except (PyMongoError, RuntimeError) as error:
+        return _database_unavailable_response(error)
+    return None
+
+
+@app.errorhandler(PyMongoError)
+def handle_database_error(error):
+    return _database_unavailable_response(error)
 
 
 @app.get("/")
@@ -454,12 +722,21 @@ def auth_me():
 
 @app.get("/api/health")
 def health_check():
+    payload = {
+        "status": "unavailable",
+        "database": "mongodb",
+        "mongodb_uri_configured": mongodb_uri_configured() or _store is not None,
+    }
     try:
-        get_store().client.admin.command("ping")
-    except (PyMongoError, RuntimeError):
+        get_store().ping()
+    except (PyMongoError, RuntimeError) as error:
         app.logger.exception("MongoDB health check failed")
-        return jsonify({"status": "unavailable"}), 503
-    return jsonify({"status": "ok", "database": "mongodb"})
+        payload["reason"] = classify_database_error(error)
+        if not mongodb_uri_configured() and _store is None:
+            payload["reason"] = "missing_uri"
+        return jsonify(payload), 503
+    payload["status"] = "ok"
+    return jsonify(payload)
 
 
 @app.get("/api/markets")
@@ -468,15 +745,64 @@ def public_markets():
     return jsonify([{"id": item["_id"], "name": item["name"]} for item in markets])
 
 
+@app.get("/api/adverts")
+def public_adverts():
+    now = datetime.now(timezone.utc).isoformat()
+    adverts = get_store().db.adverts.find({
+        "is_active": True,
+        "starts_at": {"$lte": now},
+        "ends_at": {"$gt": now},
+    }).sort("starts_at", 1)
+    return jsonify([_advert_view(advert) for advert in adverts])
+
+
+@app.get("/api/adverts/<int:advert_id>/image")
+def advert_image(advert_id):
+    advert = get_store().db.adverts.find_one({"_id": advert_id})
+    if advert is None or not advert.get("image_blob"):
+        return jsonify({"error": "Advert image not found."}), 404
+    response = Response(advert["image_blob"], mimetype=advert["image_mime"])
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @app.get("/api/products")
 def public_products():
     store = get_store()
     products = []
     for product in store.db.products.find().sort("_id", -1):
         item = _product_view(store, product)
-        if item is not None:
+        if item is not None and item.get("directory", "shop") == "shop":
             products.append(item)
     return jsonify(products)
+
+
+@app.get("/api/directory/<directory>")
+def public_directory(directory):
+    if directory not in {"hotel", "fast_food", "school"}:
+        return jsonify({"error": "Choose hotels, fast food, or schools."}), 404
+    store = get_store()
+    listings = []
+    query = {"directory": directory}
+    for profile in store.db.business_profiles.find(query).sort("_id", -1):
+        item = _directory_profile_view(store, profile)
+        if item is not None:
+            listings.append(item)
+    return jsonify(listings)
+
+
+@app.get("/api/directory/<directory>/<int:profile_id>")
+def public_directory_profile(directory, profile_id):
+    if directory not in {"hotel", "fast_food", "school"}:
+        return jsonify({"error": "Choose hotels, fast food, or schools."}), 404
+    store = get_store()
+    profile = store.db.business_profiles.find_one({"_id": profile_id, "directory": directory})
+    if profile is None:
+        return jsonify({"error": "That listing is not available."}), 404
+    item = _directory_profile_view(store, profile)
+    if item is None:
+        return jsonify({"error": "That listing is not available."}), 404
+    return jsonify(item)
 
 
 @app.get("/api/products/<int:product_id>/image")
@@ -553,16 +879,42 @@ def register():
     if not isinstance(password, str) or not 12 <= len(password) <= 256:
         return jsonify({"error": "Choose a password with 12 to 256 characters."}), 400
     if not isinstance(business_name, str) or not 2 <= len(business_name.strip()) <= 80:
-        return jsonify({"error": "Shop name must be between 2 and 80 characters."}), 400
+        return jsonify({"error": "Enter a name between 2 and 80 characters."}), 400
+    email = _normalize_email(data.get("email"))
+    phone = _normalize_phone(data.get("phone"))
+    if email is None:
+        return jsonify({"error": "Enter a working email address for confirmation."}), 400
+    if phone is None:
+        return jsonify({"error": "Enter a working Nigerian phone number, such as 08062761608."}), 400
     store = get_store()
     try:
-        market_id = _market_id(store, data.get("market_id"))
-        user_id = _insert_user(store, username, password, "business")
+        directory = _directory_type(data.get("directory"))
+        market_id = _market_id(store, data.get("market_id")) if directory == "shop" else None
+        if store.db.users.find_one({"email_key": email}):
+            return jsonify({"error": "That email is already in use."}), 409
+        if store.db.users.find_one({"phone_key": phone}):
+            return jsonify({"error": "That phone number is already in use."}), 409
+        user_id = _insert_user(
+            store,
+            username,
+            password,
+            "business",
+            extra={
+                "email": email,
+                "email_key": email,
+                "phone": phone,
+                "phone_key": phone,
+                "email_verified": False,
+            },
+        )
         profile_id = store.next_id("business_profiles")
         store.db.business_profiles.insert_one({
             "_id": profile_id,
             "user_id": user_id,
             "business_name": business_name.strip(),
+            "directory": directory,
+            "email": email,
+            "phone": phone,
             "market_id": market_id,
             "street_id": None,
             "plan": "Basic",
@@ -572,20 +924,95 @@ def register():
             "product_count": 0,
             "is_active": True,
             "suspended": False,
+            "verified": False,
             "location": None,
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
     except DuplicateKeyError:
-        return jsonify({"error": "That username is already in use."}), 409
+        return jsonify({"error": "That username, email, or phone number is already in use."}), 409
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     except PyMongoError:
         app.logger.exception("Unable to create business profile")
-        return jsonify({"error": "The shop account could not be created."}), 500
+        return jsonify({"error": "The profile could not be created."}), 500
+    confirm_token = _issue_email_confirmation(store, user_id)
+    confirm_url = f"{_public_base_url()}/?confirm={confirm_token}"
+    email_sent = False
+    try:
+        email_sent = _send_confirmation_email(email, business_name.strip(), confirm_url)
+    except Exception:
+        app.logger.exception("Unable to send confirmation email")
     token, view = _issue_session(user_id)
-    response = jsonify({"user": view})
+    payload = {
+        "user": view,
+        "confirmation_email_sent": email_sent,
+        "message": (
+            "Check your email to confirm this profile. Incorrect phone numbers or emails can lead to suspension after admin review."
+        ),
+    }
+    if not email_sent and not os.environ.get("VERCEL"):
+        payload["confirm_url"] = confirm_url
+    response = jsonify(payload)
     response.status_code = 201
     return _set_session_cookie(response, token, SESSION_HOURS * 3600)
+
+
+@app.post("/api/auth/confirm")
+def confirm_email():
+    data = request.get_json(silent=True) or {}
+    token = data.get("token") if isinstance(data, dict) else None
+    if not isinstance(token, str) or not token.strip():
+        return jsonify({"error": "Open the confirmation link from your email."}), 400
+    store = get_store()
+    token_hash = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+    user = store.db.users.find_one({"email_confirm_hash": token_hash})
+    expires = user.get("email_confirm_expires") if user else None
+    if isinstance(expires, datetime) and expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if user is None or expires is None or expires < datetime.now(timezone.utc):
+        return jsonify({"error": "That confirmation link is invalid or has expired."}), 400
+    store.db.users.update_one(
+        {"_id": user["_id"]},
+        {
+            "$set": {"email_verified": True},
+            "$unset": {"email_confirm_hash": "", "email_confirm_expires": ""},
+        },
+    )
+    store.db.business_profiles.update_one(
+        {"user_id": user["_id"]},
+        {"$set": {"verified": True, "verified_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return jsonify({"ok": True, "user": _user_view(store, user["_id"])})
+
+
+@app.post("/api/auth/resend-confirmation")
+def resend_confirmation():
+    user, error = _authenticated_user("business")
+    if error:
+        return error
+    store = get_store()
+    account = store.db.users.find_one({"_id": user["id"]})
+    if account.get("email_verified"):
+        return jsonify({"ok": True, "already_verified": True})
+    email = account.get("email")
+    if not email:
+        return jsonify({"error": "This account has no email address to confirm."}), 400
+    profile = store.db.business_profiles.find_one({"user_id": user["id"]})
+    confirm_token = _issue_email_confirmation(store, user["id"])
+    confirm_url = f"{_public_base_url()}/?confirm={confirm_token}"
+    try:
+        email_sent = _send_confirmation_email(
+            email,
+            profile["business_name"] if profile else account["username"],
+            confirm_url,
+        )
+    except Exception:
+        app.logger.exception("Unable to resend confirmation email")
+        return jsonify({"error": "The confirmation email could not be sent. Try again shortly."}), 503
+    payload = {"ok": True, "confirmation_email_sent": email_sent}
+    if not email_sent and not os.environ.get("VERCEL"):
+        payload["confirm_url"] = confirm_url
+    return jsonify(payload)
 
 
 @app.post("/api/auth/logout")
@@ -757,8 +1184,121 @@ def admin_profiles():
             "street_name": street["name"] if street else None,
             "product_count": profile.get("product_count", 0),
             "location": _profile_location(store, profile),
+            "directory": profile.get("directory", "shop"),
+            "email": profile.get("email") or (account.get("email") if account else None),
+            "phone": profile.get("phone") or (account.get("phone") if account else None),
+            "email_verified": bool(account and account.get("email_verified", False)),
+            "verified": bool(profile.get("verified", False) or (account and account.get("email_verified", False))),
         })
     return jsonify(result)
+
+
+@app.get("/api/admin/adverts")
+def admin_adverts():
+    user, error = _admin_user()
+    if error:
+        return error
+    adverts = get_store().db.adverts.find().sort("_id", -1)
+    return jsonify([_advert_view(advert, admin=True) for advert in adverts])
+
+
+@app.post("/api/admin/adverts")
+def create_advert():
+    user, error = _admin_user()
+    if error:
+        return error
+    fields = request.form
+    business_name = fields.get("business_name", "").strip()
+    caption = fields.get("caption", "").strip()
+    billing_period = fields.get("billing_period", "").strip().lower()
+    try:
+        duration_units = int(fields.get("duration_units", ""))
+    except ValueError:
+        return jsonify({"error": "Enter how many days or weeks this advert should run."}), 400
+    amount_raw = fields.get("amount_paid", "").strip()
+    amount_paid = None
+    if amount_raw:
+        try:
+            amount_paid = int(amount_raw)
+        except ValueError:
+            return jsonify({"error": "Enter the amount paid as a whole number of naira."}), 400
+        if not 0 <= amount_paid <= 1_000_000_000_000:
+            return jsonify({"error": "Enter a valid amount paid."}), 400
+    if not business_name or len(business_name) > 80:
+        return jsonify({"error": "Enter the business name for this advert."}), 400
+    if not caption or len(caption) > 180:
+        return jsonify({"error": "Enter the advert text that will sit under the banner."}), 400
+    if billing_period not in ADVERT_BILLING_PERIODS:
+        return jsonify({"error": "Choose daily or weekly billing."}), 400
+    max_units = MAX_ADVERT_DAILY_UNITS if billing_period == "daily" else MAX_ADVERT_WEEKLY_UNITS
+    if not 1 <= duration_units <= max_units:
+        unit_label = "days" if billing_period == "daily" else "weeks"
+        return jsonify({
+            "error": f"Choose between 1 and {max_units} {unit_label} for this advert."
+        }), 400
+    starts_at, date_error = _parse_advert_datetime(
+        fields.get("starts_at"), datetime.now(timezone.utc)
+    )
+    if date_error:
+        return jsonify({"error": date_error}), 400
+    image, image_error = _parse_advert_image()
+    if image_error:
+        return image_error
+    image_bytes, image_mime = image
+    duration = (
+        timedelta(days=duration_units)
+        if billing_period == "daily"
+        else timedelta(weeks=duration_units)
+    )
+    ends_at = starts_at + duration
+    store = get_store()
+    advert_id = store.next_id("adverts")
+    advert = {
+        "_id": advert_id,
+        "business_name": business_name,
+        "caption": caption,
+        "billing_period": billing_period,
+        "duration_units": duration_units,
+        "amount_paid": amount_paid,
+        "starts_at": starts_at.isoformat(),
+        "ends_at": ends_at.isoformat(),
+        "is_active": True,
+        "image_blob": image_bytes,
+        "image_mime": image_mime,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    store.db.adverts.insert_one(advert)
+    return jsonify(_advert_view(advert, admin=True)), 201
+
+
+@app.post("/api/admin/adverts/<int:advert_id>")
+def update_advert(advert_id):
+    user, error = _admin_user()
+    if error:
+        return error
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or "is_active" not in data:
+        return jsonify({"error": "Send whether this advert should stay active."}), 400
+    store = get_store()
+    advert = store.db.adverts.find_one_and_update(
+        {"_id": advert_id},
+        {"$set": {"is_active": bool(data["is_active"])}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if advert is None:
+        return jsonify({"error": "Advert not found."}), 404
+    return jsonify(_advert_view(advert, admin=True))
+
+
+@app.delete("/api/admin/adverts/<int:advert_id>")
+def delete_advert(advert_id):
+    user, error = _admin_user()
+    if error:
+        return error
+    result = get_store().db.adverts.delete_one({"_id": advert_id})
+    if result.deleted_count == 0:
+        return jsonify({"error": "Advert not found."}), 404
+    return jsonify({"ok": True})
 
 
 @app.post("/api/admin/markets")
@@ -831,17 +1371,21 @@ def create_product():
     user, error = _authenticated_user("business")
     if error:
         return error
-    fields, error = _parse_image_uploads()
-    if error:
-        return error
-    name, category, price, images = fields
-    requested_bytes = sum(len(image_bytes) for image_bytes, _ in images)
     store = get_store()
     profile = store.db.business_profiles.find_one({"user_id": user["id"]})
     if profile is None:
         return jsonify({"error": "No business profile is connected to this account."}), 403
     if not profile.get("is_active", True) or profile.get("suspended", False):
         return jsonify({"error": "This business profile is inactive or suspended."}), 403
+    directory = profile.get("directory", "shop")
+    fields, error = _parse_image_uploads(
+        DIRECTORY_CATEGORIES.get(directory, DIRECTORY_CATEGORIES["shop"]),
+        allow_zero_price=directory == "school",
+    )
+    if error:
+        return error
+    name, category, price, images = fields
+    requested_bytes = sum(len(image_bytes) for image_bytes, _ in images)
     profile_before = store.db.business_profiles.find_one_and_update(
         {
             "_id": profile["_id"],
@@ -928,6 +1472,8 @@ def update_profile(profile_id):
     bool_fields = ("profile_active", "suspended", "account_active")
     if any(not isinstance(data.get(field), bool) for field in bool_fields):
         return jsonify({"error": "Set profile, suspension, and account states explicitly."}), 400
+    if "verified" in data and not isinstance(data.get("verified"), bool):
+        return jsonify({"error": "Set verification as true or false."}), 400
     store = get_store()
     try:
         market_id = _market_id(store, data.get("market_id"))
@@ -946,6 +1492,7 @@ def update_profile(profile_id):
             "suspended": data["suspended"],
             "market_id": market_id,
             "street_id": street_id,
+            **({"verified": data["verified"]} if "verified" in data else {}),
         }},
     )
     store.db.users.update_one(
@@ -1146,6 +1693,7 @@ EXPORT_COLLECTIONS = (
     "business_profiles",
     "products",
     "product_images",
+    "adverts",
 )
 
 
@@ -1159,6 +1707,10 @@ def _export_document(document):
         result["image_blob_base64"] = base64.b64encode(
             bytes(result.pop("image_blob"))
         ).decode("ascii")
+    for key, value in list(result.items()):
+        if isinstance(value, datetime):
+            result[key] = value.isoformat()
+    result.pop("email_confirm_hash", None)
     return result
 
 
@@ -1276,12 +1828,14 @@ def reset_application_data():
         "business_accounts": store.db.users.count_documents({"role": "business"}),
         "products": store.db.products.count_documents({}),
         "product_images": store.db.product_images.count_documents({}),
+        "adverts": store.db.adverts.count_documents({}),
     }
     store.db.product_images.delete_many({})
     store.db.products.delete_many({})
     store.db.business_profiles.delete_many({})
     store.db.streets.delete_many({})
     store.db.markets.delete_many({})
+    store.db.adverts.delete_many({})
     store.db.users.delete_many({"role": "business"})
     store.db.sessions.delete_many({"user_id": {"$nin": admin_ids}})
     store.db.geocode_cache.delete_many({})
@@ -1291,6 +1845,6 @@ def reset_application_data():
             {"$set": {"value": max(admin_ids)}},
             upsert=True,
         )
-    for collection_name in ("markets", "streets", "business_profiles", "products"):
+    for collection_name in ("markets", "streets", "business_profiles", "products", "adverts"):
         store.db.counters.delete_one({"_id": collection_name})
     return jsonify({"ok": True, "deleted": removed, "preserved_admins": len(admin_ids)})

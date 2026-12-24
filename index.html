@@ -3,20 +3,22 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f8f3">
-    <meta name="description" content="Discover local shops, market stalls, and products on DigiBayelsa DGBY.">
+    <meta name="theme-color" content="#f6f3ed">
+    <meta name="description" content="Discover local shops, market stalls, and products on DigiBayelsa DGBY. Shop nearby, or open your own storefront.">
     <title>DigiBayelsa DGBY — your local market, online</title>
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%232c5a48'/><text x='32' y='42' text-anchor='middle' font-size='32' font-family='Georgia' fill='white'>D</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
+    <a class="skip-link" href="#discover">Skip to content</a>
     <header class="topbar">
       <a class="brand" href="#" aria-label="DigiBayelsa DGBY home">
         <span class="brand-mark" aria-hidden="true">D</span>
-        <span>Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span>
+        <span class="brand-name">Digi<span class="brand-accent">Bayelsa</span></span>
+        <span class="brand-code">DGBY</span>
       </a>
       <button class="mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="main-nav">
         <span></span><span></span><span></span>
@@ -25,6 +27,10 @@
         <a class="active" href="#discover">Discover</a>
         <a href="#markets">Markets</a>
         <a href="#shops">Shops</a>
+        <a href="#hotels">Hotels</a>
+        <a href="#fast-food">Fast food</a>
+        <a href="#schools">Schools</a>
+        <a href="#for-shops">For businesses</a>
         <div class="mobile-nav-actions">
           <button class="mobile-nav-action" id="mobile-sell-button" type="button">Sell on DigiBayelsa</button>
           <a class="mobile-nav-action" id="mobile-dashboard-link" href="/admin.html" hidden>Admin dashboard</a>
@@ -32,49 +38,88 @@
         </div>
       </nav>
       <div class="top-actions">
-        <button class="text-button" id="sell-button" type="button">Sell on DigiBayelsa</button>
-        <a class="text-button" id="dashboard-link" href="/admin.html" hidden>Admin dashboard</a>
-        <button class="text-button" id="auth-button" type="button">Sign in</button>
+        <button class="ghost-button" id="sell-button" type="button">Create a profile</button>
+        <a class="ghost-button" id="dashboard-link" href="/admin.html" hidden>Admin dashboard</a>
+        <button class="primary-button header-auth" id="auth-button" type="button">Sign in</button>
         <button class="text-button" id="logout-button" type="button" hidden>Sign out</button>
       </div>
     </header>
 
+    <section class="advert-strip" id="advert-strip" hidden aria-label="Sponsored homepage adverts">
+      <div class="advert-shell">
+        <div class="advert-frame" id="advert-frame"></div>
+        <div class="advert-dots" id="advert-dots" hidden></div>
+      </div>
+    </section>
+
     <main>
       <section class="hero" id="discover">
         <div class="hero-copy">
-          <div class="eyebrow"><span class="live-dot"></span> YOUR NEIGHBOURHOOD, ALL IN ONE PLACE</div>
-          <h1>Good things are<br>closer than <span>you think.</span></h1>
-          <p>Find the shops, market stalls, and local businesses you love — all in one place.</p>
+          <div class="eyebrow"><span class="live-dot"></span> Local shops, gathered with care</div>
+          <h1>The market you trust,<br>now quietly <em>online.</em></h1>
+          <p>Find shops, hotels, fast food, and schools nearby. Browse calmly, stay local, and keep neighbourhood life close.</p>
           <div class="search-wrap">
             <span class="search-icon" aria-hidden="true"></span>
-            <input id="search-input" type="search" placeholder="What are you looking for today?" aria-label="Search products and shops">
+            <input id="search-input" type="search" placeholder="Search shops, hotels, meals, schools…" aria-label="Search DigiBayelsa">
             <button id="search-button" type="button">Search</button>
           </div>
-          <div class="hero-meta"><span class="location-pin" aria-hidden="true">⌖</span> Showing local businesses <button id="location-button" type="button">Change location</button></div>
+          <div class="hero-actions">
+            <a class="primary-button" href="#shops">Browse products</a>
+            <button class="ghost-button" id="hero-sell-button" type="button">Bring your shop online</button>
+          </div>
+          <div class="hero-meta">
+            <span class="location-pin" aria-hidden="true"></span>
+            Showing local businesses
+            <button id="location-button" type="button">Change location</button>
+          </div>
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="art-orbit orbit-one"></div>
-          <div class="art-orbit orbit-two"></div>
-          <div class="market-sun"></div>
-          <div class="art-label label-one"><span>✦</span> From your local market</div>
-          <div class="art-label label-two"><span class="mini-check">✓</span> Shop small. Shop local.</div>
-          <div class="market-bag"><div class="bag-handle"></div><div class="bag-leaf leaf-a"></div><div class="bag-leaf leaf-b"></div><div class="bag-fruit fruit-a"></div><div class="bag-fruit fruit-b"></div><div class="bag-fruit fruit-c"></div></div>
-          <span class="spark spark-a">✳</span><span class="spark spark-b">✦</span>
+        <div class="hero-visual" aria-hidden="true">
+          <figure class="hero-photo hero-photo-main">
+            <img src="https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=900&q=80" alt="">
+          </figure>
+          <figure class="hero-photo hero-photo-side">
+            <img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=700&q=80" alt="">
+          </figure>
+          <div class="hero-float-card">
+            <span class="hero-float-kicker">Shop small</span>
+            <strong>Independent stalls, one calm storefront.</strong>
+          </div>
         </div>
+      </section>
+
+      <section class="trust-strip" aria-label="Why people use DigiBayelsa">
+        <article>
+          <strong>Nearby first</strong>
+          <p>Markets, streets, and shops organised the way people already live.</p>
+        </article>
+        <article>
+          <strong>Real shop photos</strong>
+          <p>Each listing can show up to three product photos from the seller.</p>
+        </article>
+        <article>
+          <strong>Town, not coordinates</strong>
+          <p>Public listings show the town. Exact GPS stays private.</p>
+        </article>
       </section>
 
       <section class="market-section" id="markets">
         <div class="section-heading">
-          <div><p class="section-kicker">FIND YOUR PEOPLE</p><h2>Explore local markets</h2></div>
-          <a class="quiet-link" href="#markets">All markets <span>→</span></a>
+          <div>
+            <p class="section-kicker">Find your people</p>
+            <h2>Explore local markets</h2>
+          </div>
+          <a class="quiet-link" href="#shops">See all shops <span>→</span></a>
         </div>
         <div class="market-grid" id="market-grid"></div>
       </section>
 
       <section class="products-section" id="shops">
         <div class="section-heading product-heading">
-          <div><p class="section-kicker">A LITTLE BIT OF EVERYTHING</p><h2>Discover something good</h2></div>
-          <a class="quiet-link" href="#shops">See all products <span>→</span></a>
+          <div>
+            <p class="section-kicker">A little of everything</p>
+            <h2>Discover something good</h2>
+          </div>
+          <a class="quiet-link" href="#markets">Browse markets <span>→</span></a>
         </div>
         <div class="category-row" role="group" aria-label="Filter products by category">
           <button class="category-chip selected" data-category="All" type="button">Everything <span>8</span></button>
@@ -88,21 +133,126 @@
         <p class="empty-state" id="empty-state" hidden>No matches just yet. Try another search or category.</p>
       </section>
 
-      <section class="seller-banner">
-        <div class="seller-icon">↗</div>
-        <div><p class="section-kicker">YOUR SHOP BELONGS HERE</p><h2>Have something good to share?</h2><p>Bring your business online and meet your next favourite customers.</p></div>
-        <button class="primary-button" id="banner-sell-button" type="button">Open your shop <span>→</span></button>
+      <section class="directory-section" id="hotels" data-directory="hotel">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Stay nearby</p>
+            <h2>Hotels</h2>
+          </div>
+          <button class="quiet-link directory-join" data-directory="hotel" type="button">List a hotel <span>→</span></button>
+        </div>
+        <p class="directory-lead">Hotels can open a profile, add rooms and photos, and take bookings from people looking for a calm place to stay.</p>
+        <div class="directory-grid" id="hotel-grid"></div>
+        <p class="empty-state" id="hotel-empty" hidden>No hotels are listed yet. Be the first to open a hotel profile.</p>
+      </section>
+
+      <section class="directory-section" id="fast-food" data-directory="fast_food">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Eat well, close to home</p>
+            <h2>Fast food</h2>
+          </div>
+          <button class="quiet-link directory-join" data-directory="fast_food" type="button">List a kitchen <span>→</span></button>
+        </div>
+        <p class="directory-lead">Fast food companies can create a profile, add meals with photos, and let customers find what is cooking nearby.</p>
+        <div class="directory-grid" id="fast-food-grid"></div>
+        <p class="empty-state" id="fast-food-empty" hidden>No fast food kitchens are listed yet. Open a profile and add your menu.</p>
+      </section>
+
+      <section class="directory-section" id="schools" data-directory="school">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Learn locally</p>
+            <h2>Schools</h2>
+          </div>
+          <button class="quiet-link directory-join" data-directory="school" type="button">List a school <span>→</span></button>
+        </div>
+        <p class="directory-lead">Schools can create a profile, add pictures of campus life, and share programmes with families nearby.</p>
+        <div class="directory-grid" id="school-grid"></div>
+        <p class="empty-state" id="school-empty" hidden>No schools are listed yet. Open a school profile and add pictures.</p>
+      </section>
+
+      <section class="how-section" aria-labelledby="how-heading">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Simple on purpose</p>
+            <h2 id="how-heading">How DigiBayelsa works</h2>
+          </div>
+        </div>
+        <div class="how-grid">
+          <article>
+            <span>01</span>
+            <h3>Browse a market</h3>
+            <p>Start with a neighbourhood market, then narrow by category or search.</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3>Meet the shop</h3>
+            <p>See the stall, the town, and the photos before you decide.</p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3>Keep it local</h3>
+            <p>Support independent sellers without leaving the rhythm of your area.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="seller-banner" id="for-shops">
+        <div class="seller-copy">
+          <p class="section-kicker">For business owners</p>
+          <h2>Shops, hotels, kitchens, and schools all get a considered public profile.</h2>
+          <p>Open a DigiBayelsa profile, add photos, and list what you offer. New profiles start with 5 MB of storage, with room to grow.</p>
+          <ul class="seller-points">
+            <li>Separate directories for shops, hotels, fast food, and schools</li>
+            <li>Photo listings compressed for lighter pages</li>
+            <li>Phone and email collected so profiles can be verified</li>
+            <li>Incorrect details can lead to suspension after admin review</li>
+          </ul>
+          <button class="primary-button" id="banner-sell-button" type="button">Create a profile <span>→</span></button>
+        </div>
+        <div class="seller-aside">
+          <article>
+            <small>Basic</small>
+            <strong>5 MB</strong>
+            <span>Start listing today</span>
+          </article>
+          <article>
+            <small>Professional</small>
+            <strong>20 MB</strong>
+            <span>More photos, more range</span>
+          </article>
+          <article>
+            <small>Business</small>
+            <strong>100 MB</strong>
+            <span>For a fuller catalogue</span>
+          </article>
+        </div>
       </section>
     </main>
 
-    <footer><a class="brand footer-brand" href="#"><span class="brand-mark">D</span><span>Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a><span>Made for local businesses, wherever you are.</span><span>© 2026 DigiBayelsa</span></footer>
+    <footer>
+      <a class="brand footer-brand" href="#"><span class="brand-mark">D</span><span class="brand-name">Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a>
+      <span>Made for local businesses, and the people who keep them going.</span>
+      <span>© 2026 DigiBayelsa</span>
+    </footer>
 
     <dialog id="listing-dialog" class="listing-dialog">
       <form id="listing-form">
-        <div class="dialog-heading"><div><p class="section-kicker">YOUR SHOP</p><h2>Add a product</h2><p class="form-note" id="upload-usage"></p></div><button class="close-button" id="close-dialog" type="button" aria-label="Close">×</button></div>
-        <div class="shop-market-control">
+        <div class="dialog-heading">
+          <div>
+            <p class="section-kicker" id="listing-kicker">Your shop</p>
+            <h2 id="listing-heading">Add a product</h2>
+            <p class="form-note" id="upload-usage"></p>
+          </div>
+          <button class="close-button" id="close-dialog" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="shop-market-control" id="shop-market-control">
           <label class="field-label" for="shop-market">Connect your shop to a market</label>
-          <div class="market-control-row"><select class="form-input" id="shop-market"><option value="">Independent shop</option></select><button class="quiet-link" id="save-shop-market" type="button">Save</button></div>
+          <div class="market-control-row">
+            <select class="form-input" id="shop-market"><option value="">Independent shop</option></select>
+            <button class="quiet-link" id="save-shop-market" type="button">Save</button>
+          </div>
         </div>
         <section class="shop-location-control" aria-labelledby="shop-location-heading">
           <h3 id="shop-location-heading">Show your shop's town</h3>
@@ -114,14 +264,24 @@
           </div>
           <p class="location-status" id="shop-location-status" role="status" aria-live="polite"></p>
         </section>
-        <label class="field-label" for="product-name">Product name</label>
+        <label class="field-label" for="product-name" id="product-name-label">Product name</label>
         <input class="form-input" id="product-name" name="productName" placeholder="e.g. Fresh garden tomatoes" required>
         <div class="form-row">
-          <div><label class="field-label" for="product-price">Price (₦)</label><input class="form-input" id="product-price" name="productPrice" type="number" min="1" max="1000000000000" step="1" placeholder="2500" required></div>
-          <div><label class="field-label" for="product-category">Category</label><select class="form-input" id="product-category" name="productCategory"><option>Fresh food</option><option>Home & living</option><option>Fashion</option><option>Food & drink</option><option>Services</option></select></div>
+          <div>
+            <label class="field-label" for="product-price">Price (₦)</label>
+            <input class="form-input" id="product-price" name="productPrice" type="number" min="1" max="1000000000000" step="1" placeholder="2500" required>
+          </div>
+          <div>
+            <label class="field-label" for="product-category">Category</label>
+            <select class="form-input" id="product-category" name="productCategory"></select>
+          </div>
         </div>
-        <label class="field-label" for="product-image">Product photos</label>
-        <label class="upload-box" for="product-image"><span class="upload-symbol">↑</span><span id="upload-label"><strong>Choose 1–3 photos</strong><small>PNG, JPG or WebP</small></span><span id="image-preview-list" class="upload-preview-list" hidden></span></label>
+        <label class="field-label" for="product-image" id="product-image-label">Product photos</label>
+        <label class="upload-box" for="product-image">
+          <span class="upload-symbol">↑</span>
+          <span id="upload-label"><strong>Choose 1–3 photos</strong><small>PNG, JPG or WebP</small></span>
+          <span id="image-preview-list" class="upload-preview-list" hidden></span>
+        </label>
         <input class="visually-hidden" id="product-image" name="productImage" type="file" accept="image/png,image/jpeg,image/webp" multiple required>
         <p class="form-note">Choose 1–3 PNG, JPEG or WebP photos (originals up to 20 MB). They are resized proportionally and compressed to about 100 KB each; stored bytes count toward your plan.</p>
         <div class="upgrade-prompt" id="upgrade-prompt" role="alert" hidden></div>
@@ -131,12 +291,15 @@
 
     <dialog id="auth-dialog" class="listing-dialog">
       <div class="dialog-heading">
-        <div><p class="section-kicker">WELCOME TO DIGIBAYELSA DGBY</p><h2 id="auth-heading">Sign in to your shop</h2></div>
+        <div>
+          <p class="section-kicker">Welcome to DigiBayelsa</p>
+          <h2 id="auth-heading">Sign in to your shop</h2>
+        </div>
         <button class="close-button" id="close-auth" type="button" aria-label="Close">×</button>
       </div>
       <div class="auth-tabs" role="group" aria-label="Account options">
         <button class="category-chip selected" id="show-login" type="button">Sign in</button>
-        <button class="category-chip" id="show-register" type="button">Create a shop</button>
+        <button class="category-chip" id="show-register" type="button">Create a profile</button>
       </div>
       <form id="login-form">
         <label class="field-label" for="login-username">Username</label>
@@ -146,18 +309,44 @@
         <button class="primary-button submit-button" type="submit">Sign in <span>→</span></button>
       </form>
       <form id="register-form" hidden>
-        <p class="form-note">Create your business profile and connect your shop to a local market.</p>
-        <label class="field-label" for="register-shop">Shop name</label>
+        <p class="form-note">Create a shop, hotel, fast food, or school profile. We need a working phone number and email to confirm registration.</p>
+        <label class="field-label" for="register-directory">Profile type</label>
+        <select class="form-input" id="register-directory" name="directory">
+          <option value="shop">Shop</option>
+          <option value="hotel">Hotel</option>
+          <option value="fast_food">Fast food</option>
+          <option value="school">School</option>
+        </select>
+        <label class="field-label" for="register-shop" id="register-name-label">Shop name</label>
         <input class="form-input" id="register-shop" name="business_name" maxlength="80" required>
-        <label class="field-label" for="register-market">Local market (optional)</label>
-        <select class="form-input" id="register-market" name="market_id"><option value="">Independent shop</option></select>
+        <div id="register-market-wrap">
+          <label class="field-label" for="register-market">Local market (optional)</label>
+          <select class="form-input" id="register-market" name="market_id"><option value="">Independent shop</option></select>
+        </div>
+        <label class="field-label" for="register-phone">Phone number</label>
+        <input class="form-input" id="register-phone" name="phone" type="tel" autocomplete="tel" placeholder="08062761608" required>
+        <label class="field-label" for="register-email">Email</label>
+        <input class="form-input" id="register-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
         <label class="field-label" for="register-username">Username</label>
         <input class="form-input" id="register-username" name="username" autocomplete="username" minlength="3" maxlength="32" required>
         <label class="field-label" for="register-password">Password</label>
         <input class="form-input" id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
-        <p class="form-note">New shops start with 5 MB of photo storage. An administrator can upgrade your plan.</p>
-        <button class="primary-button submit-button" type="submit">Create shop <span>→</span></button>
+        <p class="verify-warning">Any incorrect information, including a wrong phone number or email, can lead to this profile being suspended. Administrators verify profiles from time to time.</p>
+        <p class="form-note">We will send a confirmation mail to this email. New profiles start with 5 MB of photo storage.</p>
+        <button class="primary-button submit-button" type="submit">Create profile <span>→</span></button>
       </form>
+    </dialog>
+
+    <dialog id="directory-dialog" class="listing-dialog directory-dialog">
+      <div class="dialog-heading">
+        <div>
+          <p class="section-kicker" id="directory-dialog-kicker">Directory</p>
+          <h2 id="directory-dialog-title">Listing</h2>
+          <p class="form-note" id="directory-dialog-meta"></p>
+        </div>
+        <button class="close-button" id="close-directory" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="directory-offer-grid" id="directory-offer-grid"></div>
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

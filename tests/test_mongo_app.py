@@ -12,7 +12,7 @@ import mongomock
 
 import mongo_app
 from migrate_sqlite_to_mongo import migrate
-from mongo_store import MongoStore
+from mongo_store import MongoStore, classify_database_error, mongodb_uri
 
 
 class MongoAppTest(unittest.TestCase):
@@ -29,13 +29,15 @@ class MongoAppTest(unittest.TestCase):
         self.store.close()
         mongo_app.configure_store(None, initialize=False)
         mongo_app.GEOCODER = None
+        mongo_app.MAIL_SENDER = None
         if self.original_password is None:
             os.environ.pop("DIGIBAYELSA_ADMIN_INITIAL_PASSWORD", None)
         else:
             os.environ["DIGIBAYELSA_ADMIN_INITIAL_PASSWORD"] = self.original_password
 
-    def register_shop(self, username="test-shop", market_id=None, client=None):
+    def register_shop(self, username="test-shop", market_id=None, client=None, directory="shop"):
         client = client or self.client
+        digits = f"{abs(hash(username)) % 10_000_000:07d}"
         return client.post(
             "/api/auth/register",
             json={
@@ -43,6 +45,9 @@ class MongoAppTest(unittest.TestCase):
                 "username": username,
                 "password": "test-business-password-123",
                 "market_id": market_id,
+                "directory": directory,
+                "email": f"{username}@example.com",
+                "phone": f"0803{digits}",
             },
         )
 
@@ -175,6 +180,75 @@ class MongoAppTest(unittest.TestCase):
         self.assertEqual(profiles[profile_ids[0]]["location"]["town"], "Tombia")
         self.assertNotIn("latitude", profiles[profile_ids[0]]["location"])
 
+    def test_admin_can_schedule_homepage_adverts_by_day_or_week(self):
+        public = self.client.get("/api/adverts")
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(public.get_json(), [])
+        self.assertEqual(
+            self.client.post("/api/admin/adverts", data={"business_name": "Nope"}).status_code,
+            401,
+        )
+
+        admin = self.admin_client()
+        banner = b"\x89PNG\r\n\x1a\nhomepage-banner"
+        created = admin.post(
+            "/api/admin/adverts",
+            data={
+                "business_name": "Swali Fresh Fish",
+                "caption": "Daily catch at stall 12.",
+                "billing_period": "daily",
+                "duration_units": "2",
+                "amount_paid": "5000",
+                "bannerImage": (io.BytesIO(banner), "banner.png", "image/png"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(created.status_code, 201, created.get_json())
+        advert = created.get_json()
+        self.assertEqual(advert["status"], "live")
+        self.assertEqual(advert["billing_period"], "daily")
+        self.assertEqual(self.client.get(advert["image"]).data, banner)
+
+        weekly = admin.post(
+            "/api/admin/adverts",
+            data={
+                "business_name": "Kpansia Weave",
+                "caption": "Handmade baskets this week.",
+                "billing_period": "weekly",
+                "duration_units": "1",
+                "bannerImage": (io.BytesIO(banner), "banner.png", "image/png"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(weekly.status_code, 201, weekly.get_json())
+
+        live = self.client.get("/api/adverts").get_json()
+        self.assertEqual({item["business_name"] for item in live}, {"Swali Fresh Fish", "Kpansia Weave"})
+        self.assertNotIn("amount_paid", live[0])
+
+        paused = admin.post(
+            f"/api/admin/adverts/{advert['id']}",
+            json={"is_active": False},
+        )
+        self.assertEqual(paused.status_code, 200)
+        self.assertEqual(paused.get_json()["status"], "paused")
+        self.assertEqual(
+            [item["business_name"] for item in self.client.get("/api/adverts").get_json()],
+            ["Kpansia Weave"],
+        )
+
+        self.store.db.adverts.update_one(
+            {"_id": weekly.get_json()["id"]},
+            {"$set": {"ends_at": "2020-01-01T00:00:00+00:00"}},
+        )
+        self.assertEqual(self.client.get("/api/adverts").get_json(), [])
+
+        exported = json.loads(admin.get("/api/admin/export?format=json").data)
+        self.assertEqual(len(exported["adverts"]), 2)
+        deleted = admin.delete(f"/api/admin/adverts/{advert['id']}")
+        self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(self.store.db.adverts.count_documents({}), 1)
+
     def test_admin_exports_and_guarded_reset_preserve_admin_access(self):
         admin = self.admin_client()
         business_client = mongo_app.app.test_client()
@@ -294,6 +368,105 @@ class MongoAppTest(unittest.TestCase):
                 self.assertEqual(target.db.sessions.count_documents({}), 1)
             finally:
                 target.close()
+
+    def test_missing_mongodb_uri_returns_json_database_errors(self):
+        original_uri = os.environ.pop("MONGODB_URI", None)
+        original_mongo_uri = os.environ.pop("MONGO_URI", None)
+        original_mongo_url = os.environ.pop("MONGO_URL", None)
+        mongo_app.configure_store(None, initialize=False)
+        try:
+            health = self.client.get("/api/health")
+            self.assertEqual(health.status_code, 503)
+            self.assertEqual(health.get_json()["reason"], "missing_uri")
+            products = self.client.get("/api/products")
+            self.assertEqual(products.status_code, 503)
+            self.assertEqual(products.get_json()["code"], "database_unavailable")
+            login = self.client.post(
+                "/api/auth/login",
+                json={"username": "admin", "password": "test-admin-password-123"},
+            )
+            self.assertEqual(login.status_code, 503)
+            self.assertEqual(login.get_json()["reason"], "missing_uri")
+            session = self.client.get("/api/auth/me")
+            self.assertEqual(session.status_code, 200)
+            self.assertIsNone(session.get_json()["user"])
+        finally:
+            if original_uri is not None:
+                os.environ["MONGODB_URI"] = original_uri
+            if original_mongo_uri is not None:
+                os.environ["MONGO_URI"] = original_mongo_uri
+            if original_mongo_url is not None:
+                os.environ["MONGO_URL"] = original_mongo_url
+
+    def test_mongodb_uri_helpers_strip_quotes_and_classify_errors(self):
+        original_uri = os.environ.get("MONGODB_URI")
+        os.environ["MONGODB_URI"] = '  "mongodb+srv://cluster.example/digibayelsa"  '
+        try:
+            self.assertEqual(mongodb_uri(), "mongodb+srv://cluster.example/digibayelsa")
+        finally:
+            if original_uri is None:
+                os.environ.pop("MONGODB_URI", None)
+            else:
+                os.environ["MONGODB_URI"] = original_uri
+        self.assertEqual(
+            classify_database_error(RuntimeError("Set MONGODB_URI to a MongoDB database before starting DigiBayelsa.")),
+            "missing_uri",
+        )
+        self.assertEqual(
+            classify_database_error(RuntimeError("Set DIGIBAYELSA_ADMIN_INITIAL_PASSWORD before the first Vercel deployment.")),
+            "missing_admin_password",
+        )
+
+    def test_hotels_fast_food_and_schools_are_separate_directories(self):
+        sent = []
+        mongo_app.MAIL_SENDER = lambda email, subject, body: sent.append((email, subject, body))
+        try:
+            missing = self.client.post(
+                "/api/auth/register",
+                json={
+                    "business_name": "No Contact Hotel",
+                    "username": "no-contact",
+                    "password": "test-business-password-123",
+                    "directory": "hotel",
+                },
+            )
+            self.assertEqual(missing.status_code, 400)
+
+            hotel_client = mongo_app.app.test_client()
+            created = self.register_shop("creek-hotel", client=hotel_client, directory="hotel")
+            self.assertEqual(created.status_code, 201, created.get_json())
+            self.assertEqual(created.get_json()["user"]["profile"]["directory"], "hotel")
+            self.assertTrue(created.get_json()["confirmation_email_sent"])
+            self.assertEqual(sent[0][0], "creek-hotel@example.com")
+
+            image = b"\x89PNG\r\n\x1a\nhotel-suite-photo"
+            listing = hotel_client.post(
+                "/api/products",
+                data={
+                    "productName": "Garden suite",
+                    "productCategory": "Rooms",
+                    "productPrice": "45000",
+                    "productImage": (io.BytesIO(image), "suite.png", "image/png"),
+                },
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(listing.status_code, 201, listing.get_json())
+            self.assertEqual(self.client.get("/api/products").get_json(), [])
+            hotels = self.client.get("/api/directory/hotel").get_json()
+            self.assertEqual(hotels[0]["business_name"], "creek-hotel Shop")
+            self.assertEqual(hotels[0]["products"][0]["name"], "Garden suite")
+            self.assertEqual(self.client.get("/api/directory/fast_food").get_json(), [])
+            self.assertEqual(self.client.get("/api/directory/school").get_json(), [])
+
+            token = None
+            user = self.store.db.users.find_one({"username_key": "creek-hotel"})
+            # Recover the raw token by issuing a known confirmation in this test.
+            token = mongo_app._issue_email_confirmation(self.store, user["_id"])
+            confirmed = self.client.post("/api/auth/confirm", json={"token": token})
+            self.assertEqual(confirmed.status_code, 200)
+            self.assertTrue(self.client.get("/api/directory/hotel").get_json()[0]["verified"])
+        finally:
+            mongo_app.MAIL_SENDER = None
 
 
 if __name__ == "__main__":
