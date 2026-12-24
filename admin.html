@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f3">
+    <title>Admin dashboard — DigiBayelsa DGBY</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="admin.css">
+  </head>
+  <body class="admin-body">
+    <header class="topbar admin-topbar">
+      <a class="brand" href="/" aria-label="DigiBayelsa DGBY home"><span class="brand-mark">D</span><span>Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a>
+      <div class="admin-top-actions">
+        <span class="admin-identity"><span class="admin-status-dot"></span> Admin · <strong id="admin-username">admin</strong></span>
+        <button class="text-button" id="admin-logout" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <section class="admin-intro">
+        <div><p class="section-kicker">DIGIBAYELSA CONTROL CENTRE</p><h1>Market administration</h1><p>Set up neighbourhoods, organise local streets, and manage business access.</p></div>
+        <span class="admin-pill"><span></span> ADMIN DASHBOARD</span>
+      </section>
+
+      <section class="stat-grid" aria-label="Marketplace overview">
+        <article class="stat-card"><span>Business profiles</span><strong id="stat-businesses">—</strong><small>Registered shops</small></article>
+        <article class="stat-card"><span>Active profiles</span><strong id="stat-active">—</strong><small>Open for business</small></article>
+        <article class="stat-card"><span>Suspended</span><strong id="stat-suspended">—</strong><small>Currently restricted</small></article>
+        <article class="stat-card"><span>Product photos</span><strong id="stat-products">—</strong><small>Uploads across shops</small></article>
+      </section>
+
+      <section class="admin-columns">
+        <div class="admin-column">
+          <section class="admin-panel">
+            <div class="panel-heading"><div><p class="section-kicker">MARKET DIRECTORY</p><h2>Local markets</h2></div><span class="panel-count" id="market-count">0</span></div>
+            <p class="panel-description">Create the markets shops can join. These names are visible in the storefront.</p>
+            <form class="inline-create-form" id="market-form">
+              <label class="visually-hidden" for="market-name">New market name</label>
+              <input class="form-input" id="market-name" name="name" maxlength="80" placeholder="e.g. Swali Markets" required>
+              <button class="primary-button" type="submit">Add market</button>
+            </form>
+            <div class="location-list" id="market-list"></div>
+          </section>
+
+          <section class="admin-panel">
+            <div class="panel-heading"><div><p class="section-kicker">STREET DIRECTORY</p><h2>Market streets</h2></div><span class="panel-count" id="street-count">0</span></div>
+            <p class="panel-description">Create streets inside each market. Then pin existing businesses to a market and street below.</p>
+            <form class="stack-create-form" id="street-form">
+              <label class="field-label" for="street-market">Market</label>
+              <select class="form-input" id="street-market" name="market_id" required></select>
+              <label class="field-label" for="street-name">Street name</label>
+              <div class="inline-create-form">
+                <input class="form-input" id="street-name" name="name" maxlength="80" placeholder="e.g. Main Street" required>
+                <button class="primary-button" type="submit">Add street</button>
+              </div>
+            </form>
+            <div class="location-list" id="street-list"></div>
+          </section>
+        </div>
+
+        <section class="admin-panel business-panel">
+          <div class="panel-heading"><div><p class="section-kicker">PROFILE CONTROL</p><h2>Businesses & storage plans</h2></div><span class="panel-count" id="profile-count">0</span></div>
+          <p class="panel-description">Review each shop’s photo storage usage, assign a plan, and manage its account and market access.</p>
+          <div class="plan-guide">
+            <span><b>Basic</b><small>5 MB</small></span><span><b>Professional</b><small>20 MB</small></span><span><b>Business / Premium</b><small>100 MB</small></span>
+            <small class="custom-plan-note">Storage is measured by saved photo bytes.</small>
+          </div>
+          <div class="profile-tools">
+            <label class="profile-search">
+              <span class="visually-hidden">Search businesses</span>
+              <input class="form-input" id="profile-search" type="search" placeholder="Search business, username, market or street">
+            </label>
+            <form class="bulk-plan-form" id="bulk-plan-form">
+              <label class="profile-field" for="bulk-plan">Change selected shops to
+                <select class="form-input" id="bulk-plan" name="plan">
+                  <option value="Basic">Basic · 5 MB</option>
+                  <option value="Pro">Professional · 20 MB</option>
+                  <option value="Business">Business / Premium · 100 MB</option>
+                </select>
+              </label>
+              <button class="primary-button" id="bulk-plan-submit" type="submit" disabled>Apply plan to selected (0)</button>
+            </form>
+          </div>
+          <div class="profile-selection-tools">
+            <label class="select-visible-profiles">
+            <input id="select-visible-profiles" type="checkbox">
+              Select this business
+            </label>
+            <button class="text-button" id="select-matching-profiles" type="button" disabled>Select all matching businesses</button>
+          </div>
+          <p class="profile-results" id="profile-results" aria-live="polite"></p>
+          <div class="profile-list" id="profile-list"></div>
+          <p class="empty-admin" id="empty-profiles" hidden>No business shops have registered yet.</p>
+          <p class="empty-admin" id="no-profile-results" hidden>No businesses match this search.</p>
+          <nav class="profile-pagination" aria-label="Business profile pages">
+            <button class="text-button" id="profile-previous" type="button" disabled>← Previous</button>
+            <span id="profile-page-label">Profile 0 of 0</span>
+            <button class="text-button" id="profile-next" type="button" disabled>Next →</button>
+          </nav>
+        </section>
+      </section>
+      <section class="admin-control-panel" aria-labelledby="admin-controls-heading">
+        <div class="panel-heading"><div><p class="section-kicker">CONTROL PANEL</p><h2 id="admin-controls-heading">Data export & reset</h2></div></div>
+        <p class="panel-description">Download marketplace records for backup, or permanently clear all shops, products, markets, and streets. Admin accounts remain available after a reset.</p>
+        <div class="admin-export-actions" aria-label="Export database">
+          <button class="text-button" type="button" data-export="json">Download JSON</button>
+          <button class="text-button" type="button" data-export="csv">Download CSV ZIP</button>
+          <button class="text-button" type="button" data-export="postgresql">Download PostgreSQL SQL</button>
+        </div>
+        <form class="admin-reset-form" id="reset-form">
+          <label class="profile-field" for="reset-confirmation">Type <strong>RESET DIGIBAYELSA</strong> to confirm the permanent reset
+            <input class="form-input" id="reset-confirmation" name="confirmation" autocomplete="off" placeholder="RESET DIGIBAYELSA" required>
+          </label>
+          <button class="reset-button" id="reset-submit" type="submit" disabled>Reset marketplace data</button>
+        </form>
+      </section>
+      <footer class="admin-footer"><span>Changes apply immediately to the business profile.</span><a href="/">← Back to marketplace</a></footer>
+    </main>
+
+    <dialog id="password-dialog" class="listing-dialog password-dialog">
+      <form id="password-form">
+        <div class="dialog-heading"><div><p class="section-kicker">SECURE YOUR ADMIN ACCOUNT</p><h2>Change your temporary password</h2></div></div>
+        <p class="panel-description">Set a new password before managing DigiBayelsa. Use at least 12 characters.</p>
+        <label class="field-label" for="current-password">Temporary password</label>
+        <input class="form-input" id="current-password" name="current_password" type="password" autocomplete="current-password" maxlength="256" required>
+        <label class="field-label" for="new-password">New password</label>
+        <input class="form-input" id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+        <button class="primary-button submit-button" type="submit">Set new password <span>→</span></button>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="admin.js"></script>
+  </body>
+</html>

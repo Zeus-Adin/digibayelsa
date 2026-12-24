@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f3">
+    <meta name="description" content="Discover local shops, market stalls, and products on DigiBayelsa DGBY.">
+    <title>DigiBayelsa DGBY — your local market, online</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="DigiBayelsa DGBY home">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span>Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span>
+      </a>
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="main-nav">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="main-nav" id="main-nav" aria-label="Main navigation">
+        <a class="active" href="#discover">Discover</a>
+        <a href="#markets">Markets</a>
+        <a href="#shops">Shops</a>
+        <div class="mobile-nav-actions">
+          <button class="mobile-nav-action" id="mobile-sell-button" type="button">Sell on DigiBayelsa</button>
+          <a class="mobile-nav-action" id="mobile-dashboard-link" href="/admin.html" hidden>Admin dashboard</a>
+          <button class="mobile-nav-action" id="mobile-logout-button" type="button" hidden>Sign out</button>
+        </div>
+      </nav>
+      <div class="top-actions">
+        <button class="text-button" id="sell-button" type="button">Sell on DigiBayelsa</button>
+        <a class="text-button" id="dashboard-link" href="/admin.html" hidden>Admin dashboard</a>
+        <button class="text-button" id="auth-button" type="button">Sign in</button>
+        <button class="text-button" id="logout-button" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" id="discover">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="live-dot"></span> YOUR NEIGHBOURHOOD, ALL IN ONE PLACE</div>
+          <h1>Good things are<br>closer than <span>you think.</span></h1>
+          <p>Find the shops, market stalls, and local businesses you love — all in one place.</p>
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="search-input" type="search" placeholder="What are you looking for today?" aria-label="Search products and shops">
+            <button id="search-button" type="button">Search</button>
+          </div>
+          <div class="hero-meta"><span class="location-pin" aria-hidden="true">⌖</span> Showing local businesses <button id="location-button" type="button">Change location</button></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-orbit orbit-one"></div>
+          <div class="art-orbit orbit-two"></div>
+          <div class="market-sun"></div>
+          <div class="art-label label-one"><span>✦</span> From your local market</div>
+          <div class="art-label label-two"><span class="mini-check">✓</span> Shop small. Shop local.</div>
+          <div class="market-bag"><div class="bag-handle"></div><div class="bag-leaf leaf-a"></div><div class="bag-leaf leaf-b"></div><div class="bag-fruit fruit-a"></div><div class="bag-fruit fruit-b"></div><div class="bag-fruit fruit-c"></div></div>
+          <span class="spark spark-a">✳</span><span class="spark spark-b">✦</span>
+        </div>
+      </section>
+
+      <section class="market-section" id="markets">
+        <div class="section-heading">
+          <div><p class="section-kicker">FIND YOUR PEOPLE</p><h2>Explore local markets</h2></div>
+          <a class="quiet-link" href="#markets">All markets <span>→</span></a>
+        </div>
+        <div class="market-grid" id="market-grid"></div>
+      </section>
+
+      <section class="products-section" id="shops">
+        <div class="section-heading product-heading">
+          <div><p class="section-kicker">A LITTLE BIT OF EVERYTHING</p><h2>Discover something good</h2></div>
+          <a class="quiet-link" href="#shops">See all products <span>→</span></a>
+        </div>
+        <div class="category-row" role="group" aria-label="Filter products by category">
+          <button class="category-chip selected" data-category="All" type="button">Everything <span>8</span></button>
+          <button class="category-chip" data-category="Fresh food" type="button">Fresh food</button>
+          <button class="category-chip" data-category="Home & living" type="button">Home & living</button>
+          <button class="category-chip" data-category="Fashion" type="button">Fashion</button>
+          <button class="category-chip" data-category="Food & drink" type="button">Food & drink</button>
+          <button class="category-chip" data-category="Services" type="button">Services</button>
+        </div>
+        <div class="product-grid" id="product-grid" aria-live="polite"></div>
+        <p class="empty-state" id="empty-state" hidden>No matches just yet. Try another search or category.</p>
+      </section>
+
+      <section class="seller-banner">
+        <div class="seller-icon">↗</div>
+        <div><p class="section-kicker">YOUR SHOP BELONGS HERE</p><h2>Have something good to share?</h2><p>Bring your business online and meet your next favourite customers.</p></div>
+        <button class="primary-button" id="banner-sell-button" type="button">Open your shop <span>→</span></button>
+      </section>
+    </main>
+
+    <footer><a class="brand footer-brand" href="#"><span class="brand-mark">D</span><span>Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a><span>Made for local businesses, wherever you are.</span><span>© 2026 DigiBayelsa</span></footer>
+
+    <dialog id="listing-dialog" class="listing-dialog">
+      <form id="listing-form">
+        <div class="dialog-heading"><div><p class="section-kicker">YOUR SHOP</p><h2>Add a product</h2><p class="form-note" id="upload-usage"></p></div><button class="close-button" id="close-dialog" type="button" aria-label="Close">×</button></div>
+        <div class="shop-market-control">
+          <label class="field-label" for="shop-market">Connect your shop to a market</label>
+          <div class="market-control-row"><select class="form-input" id="shop-market"><option value="">Independent shop</option></select><button class="quiet-link" id="save-shop-market" type="button">Save</button></div>
+        </div>
+        <section class="shop-location-control" aria-labelledby="shop-location-heading">
+          <h3 id="shop-location-heading">Show your shop's town</h3>
+          <p class="form-note">Pin your current location to identify the town. With your consent, GPS coordinates are sent to OpenStreetMap Nominatim for lookup. The town is public; exact coordinates are visible only to you and administrators.</p>
+          <label class="location-consent"><input id="location-consent" type="checkbox"> I agree to send my GPS location to OpenStreetMap Nominatim to look up my town.</label>
+          <div class="location-actions">
+            <button class="primary-button" id="pin-shop-location" type="button" disabled>Pin current location</button>
+            <button class="quiet-link" id="remove-shop-location" type="button" hidden>Remove pin</button>
+          </div>
+          <p class="location-status" id="shop-location-status" role="status" aria-live="polite"></p>
+        </section>
+        <label class="field-label" for="product-name">Product name</label>
+        <input class="form-input" id="product-name" name="productName" placeholder="e.g. Fresh garden tomatoes" required>
+        <div class="form-row">
+          <div><label class="field-label" for="product-price">Price (₦)</label><input class="form-input" id="product-price" name="productPrice" type="number" min="1" max="1000000000000" step="1" placeholder="2500" required></div>
+          <div><label class="field-label" for="product-category">Category</label><select class="form-input" id="product-category" name="productCategory"><option>Fresh food</option><option>Home & living</option><option>Fashion</option><option>Food & drink</option><option>Services</option></select></div>
+        </div>
+        <label class="field-label" for="product-image">Product photos</label>
+        <label class="upload-box" for="product-image"><span class="upload-symbol">↑</span><span id="upload-label"><strong>Choose 1–3 photos</strong><small>PNG, JPG or WebP</small></span><span id="image-preview-list" class="upload-preview-list" hidden></span></label>
+        <input class="visually-hidden" id="product-image" name="productImage" type="file" accept="image/png,image/jpeg,image/webp" multiple required>
+        <p class="form-note">Choose 1–3 PNG, JPEG or WebP photos (originals up to 20 MB). They are resized proportionally and compressed to about 100 KB each; stored bytes count toward your plan.</p>
+        <div class="upgrade-prompt" id="upgrade-prompt" role="alert" hidden></div>
+        <button class="primary-button submit-button" type="submit">Add product <span>→</span></button>
+      </form>
+    </dialog>
+
+    <dialog id="auth-dialog" class="listing-dialog">
+      <div class="dialog-heading">
+        <div><p class="section-kicker">WELCOME TO DIGIBAYELSA DGBY</p><h2 id="auth-heading">Sign in to your shop</h2></div>
+        <button class="close-button" id="close-auth" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="auth-tabs" role="group" aria-label="Account options">
+        <button class="category-chip selected" id="show-login" type="button">Sign in</button>
+        <button class="category-chip" id="show-register" type="button">Create a shop</button>
+      </div>
+      <form id="login-form">
+        <label class="field-label" for="login-username">Username</label>
+        <input class="form-input" id="login-username" name="username" autocomplete="username" required>
+        <label class="field-label" for="login-password">Password</label>
+        <input class="form-input" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <button class="primary-button submit-button" type="submit">Sign in <span>→</span></button>
+      </form>
+      <form id="register-form" hidden>
+        <p class="form-note">Create your business profile and connect your shop to a local market.</p>
+        <label class="field-label" for="register-shop">Shop name</label>
+        <input class="form-input" id="register-shop" name="business_name" maxlength="80" required>
+        <label class="field-label" for="register-market">Local market (optional)</label>
+        <select class="form-input" id="register-market" name="market_id"><option value="">Independent shop</option></select>
+        <label class="field-label" for="register-username">Username</label>
+        <input class="form-input" id="register-username" name="username" autocomplete="username" minlength="3" maxlength="32" required>
+        <label class="field-label" for="register-password">Password</label>
+        <input class="form-input" id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+        <p class="form-note">New shops start with 5 MB of photo storage. An administrator can upgrade your plan.</p>
+        <button class="primary-button submit-button" type="submit">Create shop <span>→</span></button>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
