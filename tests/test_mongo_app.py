@@ -468,6 +468,74 @@ class MongoAppTest(unittest.TestCase):
         finally:
             mongo_app.MAIL_SENDER = None
 
+    def test_owner_dashboard_can_manage_listings(self):
+        self.assertEqual(self.client.get("/dashboard.html").status_code, 200)
+        self.assertEqual(self.client.get("/api/owner/dashboard").status_code, 401)
+
+        owner = mongo_app.app.test_client()
+        created = self.register_shop("owner-shop", client=owner)
+        self.assertEqual(created.status_code, 201, created.get_json())
+        photo = b"\x89PNG\r\n\x1a\nowner-dashboard-photo"
+        uploaded = self.upload_product(owner, "Garden eggs", [photo])
+        self.assertEqual(uploaded.status_code, 201, uploaded.get_json())
+        product_id = uploaded.get_json()["id"]
+
+        dashboard = owner.get("/api/owner/dashboard")
+        self.assertEqual(dashboard.status_code, 200, dashboard.get_json())
+        payload = dashboard.get_json()
+        self.assertEqual(payload["directory"], "shop")
+        self.assertEqual(payload["products"][0]["name"], "Garden eggs")
+        self.assertIn("Fresh food", payload["categories"])
+
+        updated = owner.post(
+            f"/api/products/{product_id}",
+            data={
+                "productName": "Garden eggs basket",
+                "productCategory": "Fresh food",
+                "productPrice": "2200",
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(updated.status_code, 200, updated.get_json())
+        self.assertEqual(updated.get_json()["name"], "Garden eggs basket")
+        self.assertEqual(updated.get_json()["price"], 2200)
+        self.assertEqual(updated.get_json()["storage_used_bytes"], len(photo))
+
+        replacement = b"\x89PNG\r\n\x1a\nreplacement-owner-photo"
+        replaced = owner.post(
+            f"/api/products/{product_id}",
+            data={
+                "productName": "Garden eggs basket",
+                "productCategory": "Fresh food",
+                "productPrice": "2200",
+                "productImage": (io.BytesIO(replacement), "new.png", "image/png"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(replaced.status_code, 200, replaced.get_json())
+        self.assertEqual(replaced.get_json()["storage_used_bytes"], len(replacement))
+        self.assertEqual(owner.get(replaced.get_json()["images"][0]).data, replacement)
+
+        stranger = mongo_app.app.test_client()
+        self.assertEqual(self.register_shop("other-shop", client=stranger).status_code, 201)
+        blocked = stranger.post(
+            f"/api/products/{product_id}",
+            data={
+                "productName": "Stolen listing",
+                "productCategory": "Fresh food",
+                "productPrice": "1000",
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(blocked.status_code, 404)
+        self.assertEqual(stranger.delete(f"/api/products/{product_id}").status_code, 404)
+
+        deleted = owner.delete(f"/api/products/{product_id}")
+        self.assertEqual(deleted.status_code, 200, deleted.get_json())
+        self.assertEqual(deleted.get_json()["storage_used_bytes"], 0)
+        self.assertEqual(owner.get("/api/owner/dashboard").get_json()["products"], [])
+        self.assertEqual(self.client.get("/api/products").get_json(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

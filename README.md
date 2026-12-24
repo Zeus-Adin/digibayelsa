@@ -41,6 +41,14 @@ DigiBayelsa sends a confirmation email when `RESEND_API_KEY` or SMTP settings
 are configured. Administrators review profiles from time to time, and incorrect
 contact details can lead to suspension.
 
+## Business owner dashboard
+
+Shops, hotels, fast food companies, and schools manage their listings from
+`/dashboard.html`. After signing in, owners can add a listing, edit the name,
+category, or price, replace photos, and delete items that should leave the
+public marketplace. Photo storage use updates when listings are added, changed,
+or removed.
+
 ## Business profiles and product photos
 
 New shops start on Basic with 5 MB of photo storage. Admins can upgrade shops to

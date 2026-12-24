@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f3ed">
+    <title>Business dashboard — DigiBayelsa DGBY</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%232c5a48'/><text x='32' y='42' text-anchor='middle' font-size='32' font-family='Georgia' fill='white'>D</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="dashboard.css">
+  </head>
+  <body class="dashboard-body">
+    <header class="topbar dashboard-topbar">
+      <a class="brand" href="/" aria-label="DigiBayelsa DGBY home"><span class="brand-mark">D</span><span class="brand-name">Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a>
+      <div class="dashboard-top-actions">
+        <a class="ghost-button" href="/">View marketplace</a>
+        <span class="dashboard-identity" id="dashboard-identity" hidden><span class="dashboard-status-dot"></span> <strong id="dashboard-username"></strong></span>
+        <button class="ghost-button" id="dashboard-logout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <main class="dashboard-main">
+      <section class="dashboard-gate" id="dashboard-gate">
+        <p class="section-kicker">Business owners</p>
+        <h1>Sign in to manage your listings</h1>
+        <p>Use your DigiBayelsa profile to add, edit, and remove products, rooms, meals, or school listings.</p>
+        <form id="dashboard-login-form">
+          <label class="field-label" for="dashboard-login-username">Username</label>
+          <input class="form-input" id="dashboard-login-username" name="username" autocomplete="username" required>
+          <label class="field-label" for="dashboard-login-password">Password</label>
+          <input class="form-input" id="dashboard-login-password" name="password" type="password" autocomplete="current-password" required>
+          <button class="primary-button submit-button" type="submit">Open dashboard <span>→</span></button>
+        </form>
+        <p class="form-note">Need a profile? <a href="/">Create one on the homepage</a>.</p>
+      </section>
+
+      <div id="dashboard-app" hidden>
+        <section class="dashboard-intro">
+          <div>
+            <p class="section-kicker" id="dashboard-kicker">Your shop</p>
+            <h1 id="dashboard-heading">Manage your products</h1>
+            <p id="dashboard-lead">Add new listings, update prices, replace photos, or remove items customers should no longer see.</p>
+          </div>
+          <button class="primary-button" id="add-listing-button" type="button">Add listing <span>→</span></button>
+        </section>
+
+        <section class="stat-grid" aria-label="Profile overview">
+          <article class="stat-card"><span>Listings</span><strong id="stat-listings">0</strong><small id="stat-listings-note">Visible on your public profile</small></article>
+          <article class="stat-card"><span>Photo storage</span><strong id="stat-storage">—</strong><small id="stat-storage-note">Basic plan</small></article>
+          <article class="stat-card"><span>Profile</span><strong id="stat-status">—</strong><small id="stat-status-note">Verification status</small></article>
+          <article class="stat-card"><span>Town</span><strong id="stat-town">—</strong><small id="stat-town-note">Shown on public listings</small></article>
+        </section>
+
+        <section class="dashboard-layout">
+          <aside class="dashboard-panel">
+            <div class="panel-heading"><div><p class="section-kicker">Profile</p><h2 id="profile-name">Your business</h2></div></div>
+            <p class="panel-description" id="profile-contact">Phone and email stay on file for verification.</p>
+            <dl class="profile-facts">
+              <div><dt>Type</dt><dd id="profile-type">Shop</dd></div>
+              <div><dt>Phone</dt><dd id="profile-phone">—</dd></div>
+              <div><dt>Email</dt><dd id="profile-email">—</dd></div>
+              <div id="profile-market-row"><dt>Market</dt><dd id="profile-market">Independent shop</dd></div>
+            </dl>
+            <form class="market-form" id="dashboard-market-form" hidden>
+              <label class="field-label" for="dashboard-market">Connect to a market</label>
+              <select class="form-input" id="dashboard-market"></select>
+              <button class="ghost-button" type="submit">Save market</button>
+            </form>
+            <p class="verify-note">Incorrect phone numbers or emails can lead to suspension after admin review.</p>
+          </aside>
+
+          <section class="dashboard-panel listings-panel">
+            <div class="panel-heading">
+              <div><p class="section-kicker">Catalogue</p><h2 id="listings-heading">Your products</h2></div>
+              <span class="panel-count" id="listing-count">0</span>
+            </div>
+            <p class="panel-description">Each listing can keep 1–3 photos. Replacing photos updates your storage use.</p>
+            <div class="listing-toolbar">
+              <label class="visually-hidden" for="listing-search">Search listings</label>
+              <input class="form-input" id="listing-search" type="search" placeholder="Search your listings">
+            </div>
+            <div class="owner-listing-list" id="owner-listing-list"></div>
+            <p class="empty-state" id="owner-empty" hidden>No listings yet. Add your first product, room, meal, or school picture.</p>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <dialog id="listing-editor" class="listing-dialog">
+      <form id="listing-editor-form">
+        <div class="dialog-heading">
+          <div>
+            <p class="section-kicker" id="editor-kicker">Your listing</p>
+            <h2 id="editor-heading">Add a product</h2>
+            <p class="form-note" id="editor-usage"></p>
+          </div>
+          <button class="close-button" id="close-editor" type="button" aria-label="Close">×</button>
+        </div>
+        <input type="hidden" id="editor-product-id" value="">
+        <label class="field-label" for="editor-name" id="editor-name-label">Product name</label>
+        <input class="form-input" id="editor-name" name="productName" maxlength="120" required>
+        <div class="form-row">
+          <div>
+            <label class="field-label" for="editor-price">Price (₦)</label>
+            <input class="form-input" id="editor-price" name="productPrice" type="number" min="1" max="1000000000000" step="1" required>
+          </div>
+          <div>
+            <label class="field-label" for="editor-category">Category</label>
+            <select class="form-input" id="editor-category" name="productCategory"></select>
+          </div>
+        </div>
+        <div class="current-photos" id="current-photos" hidden>
+          <p class="field-label">Current photos</p>
+          <div class="current-photo-row" id="current-photo-row"></div>
+        </div>
+        <label class="field-label" for="editor-image" id="editor-image-label">Product photos</label>
+        <label class="upload-box" for="editor-image">
+          <span class="upload-symbol">↑</span>
+          <span id="editor-upload-label"><strong>Choose 1–3 photos</strong><small>PNG, JPG or WebP</small></span>
+          <span id="editor-preview-list" class="upload-preview-list" hidden></span>
+        </label>
+        <input class="visually-hidden" id="editor-image" name="productImage" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+        <p class="form-note" id="editor-photo-note">Choose 1–3 PNG, JPEG or WebP photos. Leave photos unchanged when editing if you only want to update the name, price, or category.</p>
+        <div class="upgrade-prompt" id="editor-upgrade" role="alert" hidden></div>
+        <button class="primary-button submit-button" id="editor-submit" type="submit">Save listing <span>→</span></button>
+      </form>
+    </dialog>
+
+    <dialog id="delete-dialog" class="listing-dialog">
+      <form method="dialog" id="delete-form">
+        <div class="dialog-heading">
+          <div>
+            <p class="section-kicker">Remove listing</p>
+            <h2>Delete this listing?</h2>
+          </div>
+          <button class="close-button" id="close-delete" type="button" aria-label="Close">×</button>
+        </div>
+        <p class="panel-description" id="delete-copy">This listing and its photos will leave the public marketplace.</p>
+        <div class="delete-actions">
+          <button class="ghost-button" id="cancel-delete" type="button">Keep listing</button>
+          <button class="primary-button danger-button" id="confirm-delete" type="button">Delete listing</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="dashboard.js"></script>
+  </body>
+</html>

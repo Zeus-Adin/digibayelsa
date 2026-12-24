@@ -310,8 +310,14 @@ function updateHeader() {
   }
   authButton.textContent = currentUser.username;
   logoutButton.hidden = false;
-  dashboardLink.hidden = currentUser.role !== "admin";
-  mobileDashboardLink.hidden = currentUser.role !== "admin";
+  const dashboardHref = currentUser.role === "admin" ? "/admin.html" : "/dashboard.html";
+  const dashboardLabel = currentUser.role === "admin" ? "Admin dashboard" : "Dashboard";
+  dashboardLink.href = dashboardHref;
+  dashboardLink.textContent = dashboardLabel;
+  mobileDashboardLink.href = dashboardHref;
+  mobileDashboardLink.textContent = dashboardLabel;
+  dashboardLink.hidden = false;
+  mobileDashboardLink.hidden = false;
   mobileLogoutButton.hidden = false;
 }
 
@@ -627,7 +633,7 @@ async function loadSession() {
 function openSellFlow(directory = "shop") {
   closeMobileNav();
   pendingDirectory = directory;
-  if (currentUser && currentUser.role === "business") return openListing();
+  if (currentUser && currentUser.role === "business") return window.location.assign("/dashboard.html?add=1");
   if (currentUser && currentUser.role === "admin") return window.location.assign("/admin.html");
   pendingListing = true;
   openAuth("register");
@@ -639,7 +645,7 @@ document.querySelectorAll("#sell-button, #mobile-sell-button, #banner-sell-butto
   button.addEventListener("click", () => openSellFlow("shop"));
 });
 authButton.addEventListener("click", () => {
-  if (currentUser && currentUser.role === "business") return openListing();
+  if (currentUser && currentUser.role === "business") return window.location.assign("/dashboard.html");
   if (currentUser && currentUser.role === "admin") return window.location.assign("/admin.html");
   openAuth("login");
 });
@@ -758,10 +764,7 @@ document.querySelector("#login-form").addEventListener("submit", async (event) =
     authDialog.close();
     form.reset();
     if (currentUser.role === "admin") return window.location.assign("/admin.html");
-    if (pendingListing) {
-      pendingListing = false;
-      openListing();
-    }
+    if (currentUser.role === "business") return window.location.assign("/dashboard.html");
   } catch (error) {
     showToast(error.message);
   }
@@ -780,16 +783,8 @@ document.querySelector("#register-form").addEventListener("submit", async (event
     updateHeader();
     authDialog.close();
     form.reset();
-    const directory = currentUser.profile && currentUser.profile.directory;
     showToast(result.message || "Your profile is ready. Check your email to confirm registration.");
-    if (pendingListing) {
-      pendingListing = false;
-      openListing();
-    }
-    if (directory && directory !== "shop") {
-      loadDirectories();
-      document.querySelector(DIRECTORIES[directory].section).scrollIntoView({ behavior: "smooth" });
-    }
+    if (currentUser.role === "business") return window.location.assign("/dashboard.html?add=1");
   } catch (error) {
     showToast(error.message);
   }

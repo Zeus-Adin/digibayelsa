@@ -63,6 +63,9 @@ STATIC_FILES = {
     "admin.html",
     "admin.js",
     "app.js",
+    "dashboard.css",
+    "dashboard.html",
+    "dashboard.js",
     "index.html",
     "styles.css",
 }
@@ -544,7 +547,7 @@ def _directory_profile_view(store, profile):
     }
 
 
-def _parse_image_uploads(allowed_categories=None, allow_zero_price=False):
+def _parse_image_uploads(allowed_categories=None, allow_zero_price=False, require_images=True):
     fields = request.form
     name = fields.get("productName", "").strip()
     category = fields.get("productCategory", "")
@@ -564,9 +567,17 @@ def _parse_image_uploads(allowed_categories=None, allow_zero_price=False):
             jsonify({"error": "Enter a product name, supported category, and positive whole-number price."}),
             400,
         )
-    images = request.files.getlist("productImage")
-    if not 1 <= len(images) <= MAX_PRODUCT_IMAGES:
+    images = [
+        uploaded
+        for uploaded in request.files.getlist("productImage")
+        if uploaded is not None and uploaded.filename
+    ]
+    if require_images and not 1 <= len(images) <= MAX_PRODUCT_IMAGES:
         return None, (jsonify({"error": "Choose between 1 and 3 product photos."}), 400)
+    if not require_images and len(images) > MAX_PRODUCT_IMAGES:
+        return None, (jsonify({"error": "Choose between 1 and 3 product photos."}), 400)
+    if not images:
+        return (name, category, price, None), None
     parsed_images = []
     for uploaded in images:
         image_bytes = uploaded.read(MAX_IMAGE_SIZE + 1)
@@ -580,6 +591,62 @@ def _parse_image_uploads(allowed_categories=None, allow_zero_price=False):
             return None, (jsonify({"error": "A selected file does not match its image format."}), 415)
         parsed_images.append((image_bytes, image_mime))
     return (name, category, price, parsed_images), None
+
+
+def _business_profile_or_error():
+    user, error = _authenticated_user("business")
+    if error:
+        return None, None, error
+    store = get_store()
+    profile = store.db.business_profiles.find_one({"user_id": user["id"]})
+    if profile is None:
+        return None, None, (jsonify({"error": "No business profile is connected to this account."}), 403)
+    if not profile.get("is_active", True) or profile.get("suspended", False):
+        return None, None, (jsonify({"error": "This business profile is inactive or suspended."}), 403)
+    return user, profile, None
+
+
+def _owned_product(store, profile, product_id):
+    product = store.db.products.find_one({"_id": product_id, "profile_id": profile["_id"]})
+    if product is None:
+        return None, (jsonify({"error": "That listing is not on your profile."}), 404)
+    return product, None
+
+
+def _product_image_bytes(store, product_id):
+    total = 0
+    for image in store.db.product_images.find({"product_id": product_id}):
+        blob = image.get("image_blob") or b""
+        total += len(bytes(blob))
+    return total
+
+
+def _storage_limit_response(profile, requested_bytes):
+    used_bytes = profile.get("storage_used_bytes", 0)
+    limit_bytes = profile.get("storage_limit_bytes", PLAN_STORAGE_LIMITS["Basic"])
+    return jsonify({
+        "error": "Your photo storage is full. Ask the administrator to upgrade your plan.",
+        "code": "storage_limit_reached",
+        "used_bytes": used_bytes,
+        "limit_bytes": limit_bytes,
+        "requested_bytes": requested_bytes,
+    }), 403
+
+
+def _replace_product_images(store, product_id, images):
+    store.db.product_images.delete_many({"product_id": product_id})
+    if not images:
+        return
+    store.db.product_images.insert_many([
+        {
+            "_id": f"{product_id}:{image_order}",
+            "product_id": product_id,
+            "image_order": image_order,
+            "image_blob": image_bytes,
+            "image_mime": image_mime,
+        }
+        for image_order, (image_bytes, image_mime) in enumerate(images)
+    ])
 
 
 def _valid_image_signature(image_bytes, image_mime):
@@ -1456,6 +1523,146 @@ def create_product():
     result = _product_view(store, product)
     result["storage_used_bytes"] = profile_before.get("storage_used_bytes", 0) + requested_bytes
     return jsonify(result), 201
+
+
+@app.get("/api/owner/dashboard")
+def owner_dashboard():
+    user, profile, error = _business_profile_or_error()
+    if error:
+        return error
+    store = get_store()
+    products = []
+    for product in store.db.products.find({"profile_id": profile["_id"]}).sort("_id", -1):
+        item = _product_view(store, product)
+        if item is not None:
+            products.append(item)
+    directory = profile.get("directory", "shop")
+    return jsonify({
+        "user": _user_view(store, user["id"]),
+        "products": products,
+        "categories": sorted(DIRECTORY_CATEGORIES.get(directory, DIRECTORY_CATEGORIES["shop"])),
+        "directory": directory,
+    })
+
+
+@app.post("/api/products/<int:product_id>")
+def update_product(product_id):
+    user, profile, error = _business_profile_or_error()
+    if error:
+        return error
+    store = get_store()
+    product, error = _owned_product(store, profile, product_id)
+    if error:
+        return error
+    directory = profile.get("directory", "shop")
+    fields, error = _parse_image_uploads(
+        DIRECTORY_CATEGORIES.get(directory, DIRECTORY_CATEGORIES["shop"]),
+        allow_zero_price=directory == "school",
+        require_images=False,
+    )
+    if error:
+        return error
+    name, category, price, images = fields
+    updates = {
+        "name": name,
+        "category": category,
+        "price": price,
+        "shop_name": profile["business_name"],
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if images is None:
+        store.db.products.update_one({"_id": product_id}, {"$set": updates})
+        product.update(updates)
+        result = _product_view(store, product)
+        result["storage_used_bytes"] = profile.get("storage_used_bytes", 0)
+        return jsonify(result)
+
+    old_bytes = _product_image_bytes(store, product_id)
+    new_bytes = sum(len(image_bytes) for image_bytes, _ in images)
+    delta = new_bytes - old_bytes
+    if delta > 0:
+        profile_before = store.db.business_profiles.find_one_and_update(
+            {
+                "_id": profile["_id"],
+                "is_active": True,
+                "suspended": False,
+                "$expr": {
+                    "$lte": [
+                        {
+                            "$add": [
+                                {"$ifNull": ["$storage_used_bytes", 0]},
+                                delta,
+                            ]
+                        },
+                        "$storage_limit_bytes",
+                    ]
+                },
+            },
+            {"$inc": {"storage_used_bytes": delta}},
+            return_document=ReturnDocument.BEFORE,
+        )
+        if profile_before is None:
+            profile = store.db.business_profiles.find_one({"_id": profile["_id"]})
+            return _storage_limit_response(profile, delta)
+    elif delta < 0:
+        store.db.business_profiles.update_one(
+            {"_id": profile["_id"]},
+            {"$inc": {"storage_used_bytes": delta}},
+        )
+
+    try:
+        store.db.products.update_one({"_id": product_id}, {"$set": updates})
+        _replace_product_images(store, product_id, images)
+    except PyMongoError:
+        if delta:
+            store.db.business_profiles.update_one(
+                {"_id": profile["_id"]},
+                {"$inc": {"storage_used_bytes": -delta}},
+            )
+        app.logger.exception("Database error while updating a product")
+        return jsonify({"error": "The listing could not be updated."}), 500
+
+    product.update(updates)
+    result = _product_view(store, product)
+    refreshed = store.db.business_profiles.find_one({"_id": profile["_id"]})
+    result["storage_used_bytes"] = refreshed.get("storage_used_bytes", 0)
+    return jsonify(result)
+
+
+@app.delete("/api/products/<int:product_id>")
+def delete_product(product_id):
+    user, profile, error = _business_profile_or_error()
+    if error:
+        return error
+    store = get_store()
+    product, error = _owned_product(store, profile, product_id)
+    if error:
+        return error
+    image_bytes = _product_image_bytes(store, product_id)
+    try:
+        store.db.product_images.delete_many({"product_id": product_id})
+        store.db.products.delete_one({"_id": product_id})
+        store.db.business_profiles.update_one(
+            {"_id": profile["_id"]},
+            {"$inc": {"storage_used_bytes": -image_bytes, "product_count": -1}},
+        )
+    except PyMongoError:
+        app.logger.exception("Database error while deleting a product")
+        return jsonify({"error": "The listing could not be deleted."}), 500
+    refreshed = store.db.business_profiles.find_one({"_id": profile["_id"]})
+    used_bytes = max(0, refreshed.get("storage_used_bytes", 0))
+    product_count = max(0, refreshed.get("product_count", 0))
+    if used_bytes != refreshed.get("storage_used_bytes", 0) or product_count != refreshed.get("product_count", 0):
+        store.db.business_profiles.update_one(
+            {"_id": profile["_id"]},
+            {"$set": {"storage_used_bytes": used_bytes, "product_count": product_count}},
+        )
+    return jsonify({
+        "ok": True,
+        "id": product_id,
+        "storage_used_bytes": used_bytes,
+        "product_count": product_count,
+    })
 
 
 @app.post("/api/admin/profiles/<int:profile_id>")
