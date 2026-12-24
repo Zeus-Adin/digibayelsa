@@ -16,6 +16,10 @@
     <header class="topbar admin-topbar">
       <a class="brand" href="/" aria-label="DigiBayelsa DGBY home"><span class="brand-mark">D</span><span class="brand-name">Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a>
       <div class="admin-top-actions">
+        <nav class="admin-nav" aria-label="Admin pages">
+          <a class="admin-nav-link selected" href="/admin.html">Overview</a>
+          <a class="admin-nav-link" href="/admin-accounts.html">Accounts</a>
+        </nav>
         <span class="admin-identity"><span class="admin-status-dot"></span> Admin · <strong id="admin-username">admin</strong></span>
         <button class="ghost-button" id="admin-logout" type="button">Sign out</button>
       </div>
@@ -26,16 +30,19 @@
         <div>
           <p class="section-kicker">DigiBayelsa control centre</p>
           <h1>Market administration</h1>
-          <p>Set up neighbourhoods, organise local streets, and verify shops, hotels, kitchens, and schools.</p>
+          <p>Set up neighbourhoods, organise local streets, and approve shops, hotels, kitchens, and schools.</p>
         </div>
-        <span class="admin-pill"><span></span> Admin dashboard</span>
+        <div class="admin-intro-actions">
+          <a class="primary-button" href="/admin-accounts.html">Manage accounts</a>
+          <span class="admin-pill"><span></span> Admin dashboard</span>
+        </div>
       </section>
 
       <section class="stat-grid" aria-label="Marketplace overview">
         <article class="stat-card"><span>Business profiles</span><strong id="stat-businesses">—</strong><small>Shops, hotels, kitchens, and schools</small></article>
+        <article class="stat-card"><span>Pending approval</span><strong id="stat-pending">—</strong><small>Accounts waiting for review</small></article>
         <article class="stat-card"><span>Active profiles</span><strong id="stat-active">—</strong><small>Open for business</small></article>
         <article class="stat-card"><span>Suspended</span><strong id="stat-suspended">—</strong><small>Currently restricted</small></article>
-        <article class="stat-card"><span>Listing photos</span><strong id="stat-products">—</strong><small>Uploads across all profiles</small></article>
       </section>
 
       <section class="admin-columns">

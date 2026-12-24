@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f3ed">
+    <title>User accounts — DigiBayelsa DGBY</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%232c5a48'/><text x='32' y='42' text-anchor='middle' font-size='32' font-family='Georgia' fill='white'>D</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="admin.css">
+  </head>
+  <body class="admin-body">
+    <header class="topbar admin-topbar">
+      <a class="brand" href="/" aria-label="DigiBayelsa DGBY home"><span class="brand-mark">D</span><span class="brand-name">Digi<span class="brand-accent">Bayelsa</span></span><span class="brand-code">DGBY</span></a>
+      <div class="admin-top-actions">
+        <nav class="admin-nav" aria-label="Admin pages">
+          <a class="admin-nav-link" href="/admin.html">Overview</a>
+          <a class="admin-nav-link selected" href="/admin-accounts.html">Accounts</a>
+        </nav>
+        <span class="admin-identity"><span class="admin-status-dot"></span> Admin · <strong id="admin-username">admin</strong></span>
+        <button class="ghost-button" id="admin-logout" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <section class="admin-intro">
+        <div>
+          <p class="section-kicker">Account management</p>
+          <h1>User accounts</h1>
+          <p>Review new registrations, approve accounts for the public marketplace, and edit contact details when something is wrong.</p>
+        </div>
+        <span class="admin-pill"><span></span> <span id="pending-count">0</span> pending</span>
+      </section>
+
+      <section class="stat-grid" aria-label="Account overview">
+        <article class="stat-card"><span>All accounts</span><strong id="stat-accounts">0</strong><small>Business and admin users</small></article>
+        <article class="stat-card"><span>Pending</span><strong id="stat-pending">0</strong><small>Waiting for approval</small></article>
+        <article class="stat-card"><span>Approved</span><strong id="stat-approved">0</strong><small>Visible when active</small></article>
+        <article class="stat-card"><span>Suspended</span><strong id="stat-suspended">0</strong><small>Hidden from customers</small></article>
+      </section>
+
+      <section class="accounts-layout">
+        <section class="admin-panel">
+          <div class="panel-heading"><div><p class="section-kicker">Directory</p><h2>All user accounts</h2></div><span class="panel-count" id="account-count">0</span></div>
+          <div class="account-tools">
+            <label class="profile-search">
+              <span class="visually-hidden">Search accounts</span>
+              <input class="form-input" id="account-search" type="search" placeholder="Search username, business, phone, or email">
+            </label>
+            <div class="account-filters" role="group" aria-label="Filter accounts">
+              <button class="category-chip selected" data-filter="all" type="button">All</button>
+              <button class="category-chip" data-filter="pending" type="button">Pending</button>
+              <button class="category-chip" data-filter="approved" type="button">Approved</button>
+              <button class="category-chip" data-filter="suspended" type="button">Suspended</button>
+              <button class="category-chip" data-filter="inactive" type="button">Inactive</button>
+            </div>
+          </div>
+          <div class="account-list" id="account-list"></div>
+          <p class="empty-admin" id="empty-accounts" hidden>No user accounts match this view.</p>
+        </section>
+
+        <section class="admin-panel account-editor" id="account-editor">
+          <div class="panel-heading"><div><p class="section-kicker">Edit account</p><h2 id="editor-title">Choose an account</h2></div></div>
+          <p class="panel-description" id="editor-lead">Select a user from the list to review, approve, or update their details.</p>
+          <form id="account-form" hidden>
+            <input type="hidden" id="account-id">
+            <label class="field-label" for="account-username">Username</label>
+            <input class="form-input" id="account-username" name="username" maxlength="32" required>
+            <div id="business-fields">
+              <label class="field-label" for="account-business">Business name</label>
+              <input class="form-input" id="account-business" name="business_name" maxlength="80">
+              <label class="field-label" for="account-email">Email</label>
+              <input class="form-input" id="account-email" name="email" type="email" maxlength="120">
+              <label class="field-label" for="account-phone">Phone</label>
+              <input class="form-input" id="account-phone" name="phone" maxlength="20">
+              <label class="field-label" for="account-plan">Storage plan</label>
+              <select class="form-input" id="account-plan" name="plan">
+                <option value="Basic">Basic · 5 MB</option>
+                <option value="Pro">Professional · 20 MB</option>
+                <option value="Business">Business / Premium · 100 MB</option>
+              </select>
+            </div>
+            <label class="field-label" for="account-password">Set a new password</label>
+            <input class="form-input" id="account-password" name="new_password" type="password" minlength="12" maxlength="256" placeholder="Leave blank to keep the current password">
+            <div class="account-toggles" id="account-toggles">
+              <label class="status-toggle"><input id="account-approved" type="checkbox"> Approved for the marketplace</label>
+              <label class="status-toggle"><input id="account-active" type="checkbox"> Account active</label>
+              <label class="status-toggle"><input id="profile-active" type="checkbox"> Profile active</label>
+              <label class="status-toggle"><input id="account-suspended" type="checkbox"> Suspended</label>
+              <label class="status-toggle"><input id="account-verified" type="checkbox"> Verified</label>
+              <label class="status-toggle"><input id="email-verified" type="checkbox"> Email confirmed</label>
+            </div>
+            <div class="account-editor-actions">
+              <button class="primary-button" id="approve-account" type="button">Approve account</button>
+              <button class="ghost-button" type="submit">Save changes</button>
+            </div>
+          </form>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="password-dialog" class="listing-dialog password-dialog">
+      <form id="password-form">
+        <div class="dialog-heading"><div><p class="section-kicker">Secure your admin account</p><h2>Change your temporary password</h2></div></div>
+        <p class="panel-description">Set a new password before managing DigiBayelsa. Use at least 12 characters.</p>
+        <label class="field-label" for="current-password">Temporary password</label>
+        <input class="form-input" id="current-password" name="current_password" type="password" autocomplete="current-password" maxlength="256" required>
+        <label class="field-label" for="new-password">New password</label>
+        <input class="form-input" id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+        <button class="primary-button submit-button" type="submit">Set new password <span>→</span></button>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="admin-accounts.js"></script>
+  </body>
+</html>

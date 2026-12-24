@@ -59,6 +59,8 @@ MAX_ADVERT_DAILY_UNITS = 31
 MAX_ADVERT_WEEKLY_UNITS = 12
 DEFAULT_MARKETS = ("Swali Markets", "Kpansia Market", "Tombia Market")
 STATIC_FILES = {
+    "admin-accounts.html",
+    "admin-accounts.js",
     "admin.css",
     "admin.html",
     "admin.js",
@@ -238,6 +240,7 @@ def _user_view(store, user_id):
             "email": profile_doc.get("email") or user.get("email"),
             "email_verified": bool(user.get("email_verified", False)),
             "verified": bool(profile_doc.get("verified", False) or user.get("email_verified", False)),
+            "approved": _account_approved(user),
         }
     return {
         "id": user["_id"],
@@ -248,6 +251,7 @@ def _user_view(store, user_id):
         "email": user.get("email"),
         "phone": user.get("phone"),
         "email_verified": bool(user.get("email_verified", False)),
+        "approved": _account_approved(user),
         "profile": profile,
     }
 
@@ -460,7 +464,7 @@ def _profile_location(store, profile_doc):
     }
 
 
-def _product_view(store, product):
+def _product_view(store, product, public=True):
     profile = (
         store.db.business_profiles.find_one({"_id": product.get("profile_id")})
         if product.get("profile_id") is not None
@@ -472,10 +476,16 @@ def _product_view(store, product):
         else None
     )
     if profile is not None and (
-        not profile.get("is_active", True)
-        or profile.get("suspended", False)
-        or user is None
-        or not user.get("is_active", True)
+        (public and not _public_account_visible(profile, user))
+        or (
+            not public
+            and (
+                user is None
+                or not profile.get("is_active", True)
+                or profile.get("suspended", False)
+                or not user.get("is_active", True)
+            )
+        )
     ):
         return None
     market = (
@@ -514,18 +524,34 @@ def _product_view(store, product):
     }
 
 
+def _account_approved(user):
+    if user is None:
+        return False
+    if user.get("role") == "admin":
+        return True
+    if "approved" not in user:
+        return True
+    return bool(user.get("approved"))
+
+
+def _public_account_visible(profile, user):
+    return (
+        profile is not None
+        and user is not None
+        and profile.get("is_active", True)
+        and not profile.get("suspended", False)
+        and user.get("is_active", True)
+        and _account_approved(user)
+    )
+
+
 def _profile_directory(profile):
     return profile.get("directory", "shop") if profile else "shop"
 
 
 def _directory_profile_view(store, profile):
     user = store.db.users.find_one({"_id": profile["user_id"]})
-    if (
-        not profile.get("is_active", True)
-        or profile.get("suspended", False)
-        or user is None
-        or not user.get("is_active", True)
-    ):
+    if not _public_account_visible(profile, user):
         return None
     products = []
     for product in store.db.products.find({"profile_id": profile["_id"]}).sort("_id", -1):
@@ -972,6 +998,7 @@ def register():
                 "phone": phone,
                 "phone_key": phone,
                 "email_verified": False,
+                "approved": False,
             },
         )
         profile_id = store.next_id("business_profiles")
@@ -1014,7 +1041,7 @@ def register():
         "user": view,
         "confirmation_email_sent": email_sent,
         "message": (
-            "Check your email to confirm this profile. Incorrect phone numbers or emails can lead to suspension after admin review."
+            "Your account is waiting for admin approval. Check your email to confirm this profile. Incorrect phone numbers or emails can lead to suspension after admin review."
         ),
     }
     if not email_sent and not os.environ.get("VERCEL"):
@@ -1165,6 +1192,10 @@ def admin_summary():
             for profile in profiles
         ),
         "suspended": sum(bool(profile.get("suspended", False)) for profile in profiles),
+        "pending": store.db.users.count_documents({
+            "role": "business",
+            "approved": False,
+        }),
         "products": store.db.products.count_documents({"profile_id": {"$ne": None}}),
         "markets": store.db.markets.count_documents({"is_active": True}),
         "streets": store.db.streets.count_documents({}),
@@ -1256,8 +1287,226 @@ def admin_profiles():
             "phone": profile.get("phone") or (account.get("phone") if account else None),
             "email_verified": bool(account and account.get("email_verified", False)),
             "verified": bool(profile.get("verified", False) or (account and account.get("email_verified", False))),
+            "approved": _account_approved(account),
         })
     return jsonify(result)
+
+
+def _account_status(user, profile):
+    if user.get("role") == "admin":
+        return "admin"
+    if not user.get("is_active", True) or (profile and not profile.get("is_active", True)):
+        return "inactive"
+    if profile and profile.get("suspended", False):
+        return "suspended"
+    if not _account_approved(user):
+        return "pending"
+    return "approved"
+
+
+def _admin_account_view(store, user):
+    profile = store.db.business_profiles.find_one({"user_id": user["_id"]})
+    market = (
+        store.db.markets.find_one({"_id": profile.get("market_id")})
+        if profile and profile.get("market_id") is not None
+        else None
+    )
+    return {
+        "id": user["_id"],
+        "username": user["username"],
+        "role": user["role"],
+        "email": (profile.get("email") if profile else None) or user.get("email") or "",
+        "phone": (profile.get("phone") if profile else None) or user.get("phone") or "",
+        "email_verified": bool(user.get("email_verified", False)),
+        "approved": _account_approved(user),
+        "account_active": bool(user.get("is_active", True)),
+        "created_at": user.get("created_at"),
+        "status": _account_status(user, profile),
+        "profile_id": profile["_id"] if profile else None,
+        "business_name": profile["business_name"] if profile else "",
+        "directory": profile.get("directory", "shop") if profile else "",
+        "plan": profile.get("plan", "Basic") if profile else "",
+        "profile_active": bool(profile.get("is_active", True)) if profile else True,
+        "suspended": bool(profile.get("suspended", False)) if profile else False,
+        "verified": bool(
+            (profile and profile.get("verified", False)) or user.get("email_verified", False)
+        ),
+        "market_id": profile.get("market_id") if profile else None,
+        "market_name": market["name"] if market else None,
+        "product_count": profile.get("product_count", 0) if profile else 0,
+        "storage_used_bytes": profile.get("storage_used_bytes", 0) if profile else 0,
+        "storage_limit_bytes": (
+            profile.get("storage_limit_bytes", PLAN_STORAGE_LIMITS["Basic"]) if profile else 0
+        ),
+    }
+
+
+@app.get("/api/admin/accounts")
+def admin_accounts():
+    user, error = _admin_user()
+    if error:
+        return error
+    store = get_store()
+    accounts = [
+        _admin_account_view(store, account)
+        for account in store.db.users.find().sort("_id", -1)
+    ]
+    return jsonify(accounts)
+
+
+@app.get("/api/admin/accounts/<int:user_id>")
+def admin_account(user_id):
+    user, error = _admin_user()
+    if error:
+        return error
+    store = get_store()
+    account = store.db.users.find_one({"_id": user_id})
+    if account is None:
+        return jsonify({"error": "User account not found."}), 404
+    return jsonify(_admin_account_view(store, account))
+
+
+@app.post("/api/admin/accounts/<int:user_id>")
+def update_admin_account(user_id):
+    admin, error = _admin_user()
+    if error:
+        return error
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Send the request as a JSON object."}), 400
+    store = get_store()
+    account = store.db.users.find_one({"_id": user_id})
+    if account is None:
+        return jsonify({"error": "User account not found."}), 404
+    profile = store.db.business_profiles.find_one({"user_id": user_id})
+
+    username = data.get("username", account["username"])
+    if not isinstance(username, str) or not USERNAME_PATTERN.fullmatch(username.strip()):
+        return jsonify({
+            "error": "Username must be 3–32 characters: letters, numbers, dots, dashes, or underscores."
+        }), 400
+    username = username.strip()
+    existing_username = store.db.users.find_one({"username_key": username.casefold()})
+    if existing_username and existing_username["_id"] != user_id:
+        return jsonify({"error": "That username is already in use."}), 409
+
+    user_updates = {"username": username, "username_key": username.casefold()}
+    profile_updates = {}
+
+    if account.get("role") == "business":
+        email = _normalize_email(data.get("email", account.get("email")))
+        phone = _normalize_phone(data.get("phone", account.get("phone")))
+        if email is None:
+            return jsonify({"error": "Enter a working email address."}), 400
+        if phone is None:
+            return jsonify({"error": "Enter a working Nigerian phone number, such as 08062761608."}), 400
+        existing_email = store.db.users.find_one({"email_key": email})
+        if existing_email and existing_email["_id"] != user_id:
+            return jsonify({"error": "That email is already in use."}), 409
+        existing_phone = store.db.users.find_one({"phone_key": phone})
+        if existing_phone and existing_phone["_id"] != user_id:
+            return jsonify({"error": "That phone number is already in use."}), 409
+        business_name = data.get("business_name", profile["business_name"] if profile else "")
+        if not isinstance(business_name, str) or not 2 <= len(business_name.strip()) <= 80:
+            return jsonify({"error": "Enter a name between 2 and 80 characters."}), 400
+        user_updates.update({
+            "email": email,
+            "email_key": email,
+            "phone": phone,
+            "phone_key": phone,
+        })
+        if profile:
+            profile_updates.update({
+                "business_name": business_name.strip(),
+                "email": email,
+                "phone": phone,
+            })
+            store.db.products.update_many(
+                {"profile_id": profile["_id"]},
+                {"$set": {"shop_name": business_name.strip()}},
+            )
+
+        for field, key in (
+            ("approved", "approved"),
+            ("account_active", "is_active"),
+            ("email_verified", "email_verified"),
+        ):
+            if field in data:
+                if not isinstance(data[field], bool):
+                    return jsonify({"error": f"Set {field.replace('_', ' ')} as true or false."}), 400
+                user_updates[key] = data[field]
+        if profile:
+            for field, key in (
+                ("profile_active", "is_active"),
+                ("suspended", "suspended"),
+                ("verified", "verified"),
+            ):
+                if field in data:
+                    if not isinstance(data[field], bool):
+                        return jsonify({"error": f"Set {field.replace('_', ' ')} as true or false."}), 400
+                    profile_updates[key] = data[field]
+            if "plan" in data:
+                plan = data.get("plan")
+                if not isinstance(plan, str) or plan not in PLAN_STORAGE_LIMITS:
+                    return jsonify({"error": "Choose Basic, Pro, or Business."}), 400
+                profile_updates["plan"] = plan
+                profile_updates["storage_limit_bytes"] = PLAN_STORAGE_LIMITS[plan]
+            if data.get("approved") is True:
+                user_updates["approved"] = True
+                profile_updates["verified"] = True
+                profile_updates["verified_at"] = datetime.now(timezone.utc).isoformat()
+    elif "account_active" in data:
+        if user_id == admin["id"] and data["account_active"] is False:
+            return jsonify({"error": "You cannot deactivate the admin account you are using."}), 400
+        if not isinstance(data["account_active"], bool):
+            return jsonify({"error": "Set account active as true or false."}), 400
+        user_updates["is_active"] = data["account_active"]
+
+    new_password = data.get("new_password")
+    if new_password not in (None, ""):
+        if not isinstance(new_password, str) or not 12 <= len(new_password) <= 256:
+            return jsonify({"error": "Choose a password with 12 to 256 characters."}), 400
+        salt, password_hash = hash_password(new_password)
+        user_updates["password_salt"] = salt
+        user_updates["password_hash"] = password_hash
+        user_updates["must_change_password"] = account.get("role") == "admin"
+
+    try:
+        store.db.users.update_one({"_id": user_id}, {"$set": user_updates})
+        if profile and profile_updates:
+            store.db.business_profiles.update_one({"_id": profile["_id"]}, {"$set": profile_updates})
+        if new_password not in (None, ""):
+            store.db.sessions.delete_many({"user_id": user_id})
+    except DuplicateKeyError:
+        return jsonify({"error": "That username, email, or phone number is already in use."}), 409
+
+    updated = store.db.users.find_one({"_id": user_id})
+    return jsonify(_admin_account_view(store, updated))
+
+
+@app.post("/api/admin/accounts/<int:user_id>/approve")
+def approve_admin_account(user_id):
+    admin, error = _admin_user()
+    if error:
+        return error
+    store = get_store()
+    account = store.db.users.find_one({"_id": user_id, "role": "business"})
+    if account is None:
+        return jsonify({"error": "Business account not found."}), 404
+    store.db.users.update_one(
+        {"_id": user_id},
+        {"$set": {"approved": True, "approved_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    store.db.business_profiles.update_one(
+        {"user_id": user_id},
+        {"$set": {
+            "verified": True,
+            "verified_at": datetime.now(timezone.utc).isoformat(),
+            "suspended": False,
+        }},
+    )
+    updated = store.db.users.find_one({"_id": user_id})
+    return jsonify(_admin_account_view(store, updated))
 
 
 @app.get("/api/admin/adverts")
@@ -1520,7 +1769,7 @@ def create_product():
         )
         app.logger.exception("Database error while saving a product")
         return jsonify({"error": "The product could not be saved to the database."}), 500
-    result = _product_view(store, product)
+    result = _product_view(store, product, public=False)
     result["storage_used_bytes"] = profile_before.get("storage_used_bytes", 0) + requested_bytes
     return jsonify(result), 201
 
@@ -1533,7 +1782,7 @@ def owner_dashboard():
     store = get_store()
     products = []
     for product in store.db.products.find({"profile_id": profile["_id"]}).sort("_id", -1):
-        item = _product_view(store, product)
+        item = _product_view(store, product, public=False)
         if item is not None:
             products.append(item)
     directory = profile.get("directory", "shop")
@@ -1573,7 +1822,7 @@ def update_product(product_id):
     if images is None:
         store.db.products.update_one({"_id": product_id}, {"$set": updates})
         product.update(updates)
-        result = _product_view(store, product)
+        result = _product_view(store, product, public=False)
         result["storage_used_bytes"] = profile.get("storage_used_bytes", 0)
         return jsonify(result)
 
@@ -1623,7 +1872,7 @@ def update_product(product_id):
         return jsonify({"error": "The listing could not be updated."}), 500
 
     product.update(updates)
-    result = _product_view(store, product)
+    result = _product_view(store, product, public=False)
     refreshed = store.db.business_profiles.find_one({"_id": profile["_id"]})
     result["storage_used_bytes"] = refreshed.get("storage_used_bytes", 0)
     return jsonify(result)

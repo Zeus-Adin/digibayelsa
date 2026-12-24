@@ -417,6 +417,7 @@ def seed_via_mongo() -> int:
                 "phone": phone,
                 "phone_key": phone,
                 "email_verified": True,
+                "approved": True,
             })
             market = markets[(index - 1) % len(markets)] if directory == "shop" and markets else None
             town = TOWN_COORDS[(index - 1) % len(TOWN_COORDS)][0]

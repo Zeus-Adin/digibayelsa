@@ -41,6 +41,14 @@ DigiBayelsa sends a confirmation email when `RESEND_API_KEY` or SMTP settings
 are configured. Administrators review profiles from time to time, and incorrect
 contact details can lead to suspension.
 
+## Admin account approval
+
+New business accounts start as pending. They can sign in and prepare listings,
+but shops, hotels, fast food kitchens, and schools stay hidden from the public
+marketplace until an administrator approves the account. Admins manage this from
+`/admin-accounts.html`: list users, approve pending accounts, edit contact
+details, suspend or deactivate accounts, and set a replacement password.
+
 ## Business owner dashboard
 
 Shops, hotels, fast food companies, and schools manage their listings from

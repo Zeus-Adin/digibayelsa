@@ -1,6 +1,39 @@
 .admin-body { min-height: 100vh; }
 .admin-topbar { max-width: none; padding: 0 max(calc((100vw - 1260px) / 2), 5vw); }
 .admin-top-actions { display: flex; align-items: center; gap: 16px; }
+.admin-nav { display: flex; gap: 8px; }
+.admin-nav-link {
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.admin-nav-link.selected { color: var(--sage); background: var(--sage-mist); }
+.admin-intro-actions { display: flex; align-items: center; gap: 12px; }
+.accounts-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr); gap: 16px; align-items: start; }
+.account-tools { display: grid; gap: 12px; margin: 16px 0; }
+.account-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-list { display: grid; gap: 10px; max-height: 720px; overflow: auto; }
+.account-card {
+  width: 100%;
+  padding: 14px 16px;
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fffcf8;
+  text-align: left;
+}
+.account-card.selected { border-color: var(--sage); background: var(--sage-mist); }
+.account-card strong { font-size: 16px; }
+.account-card span { color: var(--muted); font-size: 13px; }
+.account-status { font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sage); }
+.account-status.pending { color: #8a6230; }
+.account-status.suspended, .account-status.inactive { color: var(--rose); }
+.account-editor .form-input { margin-bottom: 10px; }
+.account-toggles { display: grid; gap: 8px; margin: 12px 0 16px; }
+.account-editor-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .admin-identity { color: var(--muted); font-size: 14px; }
 .admin-identity strong { color: var(--ink); }
 .admin-status-dot { width: 8px; height: 8px; margin-right: 6px; display: inline-block; border-radius: 50%; background: #5d8d6d; }
@@ -185,6 +218,8 @@
   .admin-identity { display: none; }
   .admin-main { padding-top: 28px; }
   .admin-intro { align-items: start; flex-direction: column; }
+  .admin-top-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .accounts-layout { grid-template-columns: 1fr; }
   .stat-grid { grid-template-columns: repeat(2,1fr); gap: 10px; }
   .stat-card { min-height: 112px; padding: 16px; }
   .stat-card strong { font-size: 28px; }

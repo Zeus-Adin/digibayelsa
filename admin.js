@@ -155,7 +155,7 @@ function profileCard(profile) {
   const username = document.createElement("p");
   username.textContent = `@${profile.username} · ${{ shop: "Shop", hotel: "Hotel", fast_food: "Fast food", school: "School" }[profile.directory] || "Shop"}`;
   const contact = document.createElement("p");
-  contact.textContent = [profile.phone, profile.email, profile.verified ? "Verified" : "Awaiting verification"].filter(Boolean).join(" · ");
+  contact.textContent = [profile.phone, profile.email, profile.approved === false ? "Pending approval" : (profile.verified ? "Verified" : "Awaiting verification")].filter(Boolean).join(" · ");
   identity.append(title, username, contact);
   profileIdentity.append(selectLabel, identity);
   const count = document.createElement("span");
@@ -379,9 +379,9 @@ async function loadDashboard() {
     if (!existingProfileIds.has(profileId)) selectedProfileIds.delete(profileId);
   }
   document.querySelector("#stat-businesses").textContent = String(summary.businesses);
+  document.querySelector("#stat-pending").textContent = String(summary.pending || 0);
   document.querySelector("#stat-active").textContent = String(summary.active);
   document.querySelector("#stat-suspended").textContent = String(summary.suspended);
-  document.querySelector("#stat-products").textContent = String(summary.products);
   document.querySelector("#profile-count").textContent = String(profiles.length);
   renderMarkets();
   renderStreets();

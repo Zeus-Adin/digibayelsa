@@ -81,6 +81,35 @@ class MongoAppTest(unittest.TestCase):
         }
         return client.post("/api/products", data=payload, content_type="multipart/form-data")
 
+    def approve_account(self, username):
+        admin = mongo_app.app.test_client()
+        login = admin.post(
+            "/api/auth/login",
+            json={"username": "admin", "password": "test-admin-password-123"},
+        )
+        if login.status_code != 200:
+            login = admin.post(
+                "/api/auth/login",
+                json={"username": "admin", "password": "test-admin-password-456"},
+            )
+        self.assertEqual(login.status_code, 200)
+        if login.get_json()["user"]["must_change_password"]:
+            changed = admin.post(
+                "/api/auth/password",
+                json={
+                    "current_password": "test-admin-password-123",
+                    "new_password": "test-admin-password-456",
+                },
+            )
+            self.assertEqual(changed.status_code, 200)
+        account = next(
+            item for item in admin.get("/api/admin/accounts").get_json()
+            if item["username"] == username
+        )
+        response = admin.post(f"/api/admin/accounts/{account['id']}/approve")
+        self.assertEqual(response.status_code, 200, response.get_json())
+        return response.get_json()
+
     def test_registration_defaults_to_basic_and_shop_can_pin_town(self):
         health = self.client.get("/api/health")
         self.assertEqual(health.status_code, 200)
@@ -109,6 +138,8 @@ class MongoAppTest(unittest.TestCase):
             self.upload_product(self.client, "Town Item", [photo]).status_code,
             201,
         )
+        self.assertEqual(self.client.get("/api/products").get_json(), [])
+        self.approve_account("test-shop")
         public_product = self.client.get("/api/products").get_json()[0]
         self.assertEqual(public_product["town"], "Tombia")
         self.assertNotIn("latitude", public_product)
@@ -452,6 +483,8 @@ class MongoAppTest(unittest.TestCase):
             )
             self.assertEqual(listing.status_code, 201, listing.get_json())
             self.assertEqual(self.client.get("/api/products").get_json(), [])
+            self.assertEqual(self.client.get("/api/directory/hotel").get_json(), [])
+            self.approve_account("creek-hotel")
             hotels = self.client.get("/api/directory/hotel").get_json()
             self.assertEqual(hotels[0]["business_name"], "creek-hotel Shop")
             self.assertEqual(hotels[0]["products"][0]["name"], "Garden suite")
@@ -535,6 +568,53 @@ class MongoAppTest(unittest.TestCase):
         self.assertEqual(deleted.get_json()["storage_used_bytes"], 0)
         self.assertEqual(owner.get("/api/owner/dashboard").get_json()["products"], [])
         self.assertEqual(self.client.get("/api/products").get_json(), [])
+
+    def test_admin_can_list_edit_and_approve_accounts(self):
+        self.assertEqual(self.client.get("/admin-accounts.html").status_code, 200)
+        self.assertEqual(self.client.get("/api/admin/accounts").status_code, 401)
+
+        owner = mongo_app.app.test_client()
+        created = self.register_shop("pending-shop", client=owner)
+        self.assertEqual(created.status_code, 201, created.get_json())
+        self.assertFalse(created.get_json()["user"]["approved"])
+        photo = b"\x89PNG\r\n\x1a\npending-account-photo"
+        self.assertEqual(self.upload_product(owner, "Pending eggs", [photo]).status_code, 201)
+        self.assertEqual(self.client.get("/api/products").get_json(), [])
+        self.assertEqual(owner.get("/api/owner/dashboard").get_json()["products"][0]["name"], "Pending eggs")
+
+        admin = self.admin_client()
+        accounts = admin.get("/api/admin/accounts").get_json()
+        pending = next(item for item in accounts if item["username"] == "pending-shop")
+        self.assertEqual(pending["status"], "pending")
+        self.assertEqual(admin.get("/api/admin/summary").get_json()["pending"], 1)
+
+        edited = admin.post(
+            f"/api/admin/accounts/{pending['id']}",
+            json={
+                "username": "pending-shop",
+                "business_name": "Pending Shop Updated",
+                "email": "pending-shop@example.com",
+                "phone": pending["phone"],
+                "plan": "Pro",
+                "approved": False,
+                "account_active": True,
+                "profile_active": True,
+                "suspended": False,
+                "verified": False,
+                "email_verified": False,
+            },
+        )
+        self.assertEqual(edited.status_code, 200, edited.get_json())
+        self.assertEqual(edited.get_json()["business_name"], "Pending Shop Updated")
+        self.assertEqual(edited.get_json()["plan"], "Pro")
+
+        approved = admin.post(f"/api/admin/accounts/{pending['id']}/approve")
+        self.assertEqual(approved.status_code, 200, approved.get_json())
+        self.assertEqual(approved.get_json()["status"], "approved")
+        public_products = self.client.get("/api/products").get_json()
+        self.assertEqual(public_products[0]["name"], "Pending eggs")
+        self.assertEqual(public_products[0]["shop"], "Pending Shop Updated")
+        self.assertEqual(admin.get("/api/admin/summary").get_json()["pending"], 0)
 
 
 if __name__ == "__main__":

@@ -207,10 +207,12 @@ function renderStats() {
   document.querySelector("#stat-storage").textContent = formatStorage(profile.storage_used_bytes);
   document.querySelector("#stat-storage-note").textContent =
     `${formatStorage(profile.storage_used_bytes)} of ${formatStorage(profile.storage_limit_bytes)} · ${planLabel(profile.plan)}`;
-  document.querySelector("#stat-status").textContent = profile.verified ? "Verified" : "Pending";
-  document.querySelector("#stat-status-note").textContent = profile.email_verified
-    ? "Email confirmed"
-    : "Confirm the email sent at registration";
+  const approved = profile.approved !== false && currentUser.approved !== false;
+  document.querySelector("#approval-banner").hidden = approved;
+  document.querySelector("#stat-status").textContent = approved ? (profile.verified ? "Verified" : "Approved") : "Pending";
+  document.querySelector("#stat-status-note").textContent = approved
+    ? (profile.email_verified ? "Email confirmed" : "Confirm the email sent at registration")
+    : "Waiting for admin approval";
   const town = profile.location && profile.location.town;
   document.querySelector("#stat-town").textContent = town || "Not pinned";
   document.querySelector("#profile-name").textContent = profile.business_name;
